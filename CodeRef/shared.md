@@ -1,6 +1,6 @@
 # Shared scaffolding: app, menus, shared infrastructure
 
-Everything here lives in `ScoreSort/ScanReorienterApp_complete.swift` (the legacy-named main file, about 1,900 lines) unless another file is named. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
+Everything here lives in `ScoreSort/ScoreSortApp.swift` (the main file) unless another file is named. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
 
 ## App structure
 

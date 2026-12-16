@@ -1,5 +1,5 @@
 //
-//  ScoreSort.swift
+//  ScoreSortApp.swift
 //  ScoreSort
 //
 //  A macOS app for managing music PDFs:

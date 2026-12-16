@@ -6,7 +6,7 @@ A map of the code, verified against it. Read this index, then **only the file fo
 
 | Looking for… | Source | Read |
 |--------------|--------|------|
-| App structure, menus and `TabSlice`, keyboard gating, shortcuts panel, welcome tour, Settings shell, `PDFManager`, `PDFPageView`, `DropZoneView`, file helpers | `ScanReorienterApp_complete.swift`, `Logic/FileUtilities.swift`, `Logic/PDFSaving.swift`, `Logic/OutlineLogic.swift`, `Logic/ImagePages.swift`, `SavedFileNoticeBanner.swift` | [shared.md](shared.md) |
+| App structure, menus and `TabSlice`, keyboard gating, shortcuts panel, welcome tour, Settings shell, `PDFManager`, `PDFPageView`, `DropZoneView`, file helpers | `ScoreSortApp.swift`, `Logic/FileUtilities.swift`, `Logic/PDFSaving.swift`, `Logic/OutlineLogic.swift`, `Logic/ImagePages.swift`, `SavedFileNoticeBanner.swift` | [shared.md](shared.md) |
 | Combine PDFs: file list, collate groups, copies, presets and `matchPreset`, output, Quick Look | `Combine/`, `Logic/PresetMatching.swift`, `Logic/InstrumentNames.swift` | [combine.md](combine.md) |
 | Booklets (imposition, page turns), two-sided setup, printing | `Logic/BookletLogic.swift`, `Logic/BookletCalibration.swift`, `Logic/PrintLogic.swift`, `Combine/BookletLayoutSheet.swift` | [printing-booklets.md](printing-booklets.md) |
 | Rename Files: Score Order Sorter, batch folders, Bulk Part Rename, instrument orders, Sort into folders | `Rename/`, `Logic/RenameLogic.swift`, `Logic/PartFolders.swift` | [rename.md](rename.md) |
