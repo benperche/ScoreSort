@@ -1,6 +1,6 @@
 # Shared scaffolding: app, menus, shared infrastructure
 
-Everything here lives in `ScoreSort/ScoreSortApp.swift` (the main file) unless another file is named. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
+The app itself is `ScoreSort/ScoreSortApp.swift` (the scene, `ContentView`, `AppState`, the menu commands, Sparkle, the AppDelegate). Shared views and helpers are in `ScoreSort/Shared/` (`SupportingTypes.swift` — alerts, `PDFAlertHandler`, `Unchecked` — `PDFManager.swift`, `PDFPageView.swift`, `DropZoneView.swift`, `WelcomeTour.swift`, `ShortcutsHelpView.swift`) and the Settings panes in `ScoreSort/Settings/` (`AppPreferencesView.swift`, `CombinerPreferences.swift`, `RenamerPreferences.swift`). Before #16 all of it was one file, `ScanReorienterApp_complete.swift`. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
 
 ## App structure
 
@@ -152,7 +152,7 @@ No longer the menu bridge. It survives for Combine's in-view keyboard handling: 
 | `PaperSize.forRegion(_:)` / `automatic(printerPaper:region:)` | Pure: the printer's paper if it is A4 or Letter, else Letter in `letterRegions` (US, CA, MX, …), else A4. |
 | `PaperSize.system` | `automatic` with `NSPrintInfo.shared.paperSize` (the default printer's paper, or macOS's default paper size) and `Locale.current.region`, cached once per launch. |
 | `PaperSize.current` | The Settings choice (`PaperSizeChoice`, UserDefaults `paperSize`: automatic / a4 / letter), Automatic resolved through `system`. Read by the CLI too (same bundle). |
-| `PaperSizeSettingRow` | Settings ▸ Combiner, a bar under the preset editor (`safeAreaInset`): "Automatic (A4)" / A4 / US Letter. Main file. |
+| `PaperSizeSettingRow` | Settings ▸ Combiner, a bar under the preset editor (`safeAreaInset`): "Automatic (A4)" / A4 / US Letter. `Settings/AppPreferencesView.swift`. |
 
 **The logic takes `paper:` and defaults to `.a4`; callers pass `PaperSize.current`.** This keeps the logic pure and the tests identical on any Mac — CI runs in the US, where Automatic could be Letter, and a test must never depend on Ben's own setting. `CombineOutputOptions.paper` (default `.a4`) carries it through `buildDocument`; `CombineView.outputOptions`, the CLI's `combine` and `stamp`, and the views (`CombineOutputMenuButton`, the Stamp designer, Booklet Page Turns) pass the current paper. Views that show labels observe `@AppStorage(PaperSizeChoice.defaultsKey)` so they update when Settings changes. **Nothing changes for A4 users**: on A4 every default, label and drawing position is what it was (the test sheet's text is laid out for A4 and centred, so on A4 it lands exactly where it did).
 
