@@ -989,6 +989,7 @@ struct CombineView: View {
                     if isError {
                         showNSAlert(title: title, message: message, isError: true)
                     } else {
+                        DiagnosticLog.shared.record(.note, title: title, message: message)
                         let alert = NSAlert()
                         alert.messageText = title
                         alert.informativeText = message

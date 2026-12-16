@@ -332,6 +332,7 @@ class RenamerManager: ObservableObject {
             alert.messageText = "Can’t Rename Files Here"
             alert.informativeText = readOnlyLocationMessage(folderName: folderURL?.lastPathComponent)
             alert.alertStyle = .warning
+            DiagnosticLog.shared.record(.problem, title: alert.messageText, message: alert.informativeText)
             alert.runModal()
             return
         }
@@ -362,6 +363,7 @@ class RenamerManager: ObservableObject {
                 errorAlert.informativeText = message
             }
             errorAlert.alertStyle = .warning
+            DiagnosticLog.shared.record(.problem, title: errorAlert.messageText, message: errorAlert.informativeText)
             errorAlert.runModal()
         }
 

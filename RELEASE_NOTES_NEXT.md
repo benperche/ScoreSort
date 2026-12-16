@@ -11,6 +11,8 @@ _Draft for the next release after 1.11.0. Keep adding to this as more changes la
 - **AI assistants can tell which ScoreSort tools only look at your files and which can change them.** Each tool now says so, and has a plain name, so an assistant app can ask you before the ones that matter.
 - **If your saved ensemble presets or stamps can't be read, an AI assistant (or the command line) now says so and why**, instead of reporting that you have none. It also mentions any single preset or stamp it had to leave out. It never moves or changes the file; opening ScoreSort keeps a copy of it and tells you what happened.
 
+- **Help ▸ Report a Problem.** If something goes wrong, this shows what ScoreSort has told you since you opened it, with your ScoreSort and macOS versions, and **Email Report** starts an email to the developer with it filled in. Names of your files and folders are left out, you see everything before it goes, and you send it yourself: ScoreSort never sends anything on its own. **Copy Report** is there if you'd rather paste it somewhere.
+
 - **ScoreSort is now free software**, under the GNU General Public License (version 3): anyone may use, share and improve it, as long as improved versions stay free too. About ScoreSort says so, and credits Sparkle, which keeps ScoreSort up to date.
 
 - **Open and Save windows now slide down from the top of ScoreSort's window in every tool**, as they already did in Combine PDFs, and lock the window behind them until you're done. Before, in Split, Rotate, Stamp and Rename, pressing Delete in the file list of an Open window could skip pages or remove files in the tool behind it.

@@ -33,7 +33,13 @@ final class AIAssistantsModel: ObservableObject {
     @Published private(set) var busy = false
     /// Folders the assistant may look in by name (`find`).
     @Published private(set) var sharedFolders: [URL] = AIConnection.sharedFolders
-    @Published var message: (text: String, isError: Bool)?
+    @Published var message: (text: String, isError: Bool)? {
+        didSet {
+            guard let message else { return }
+            DiagnosticLog.shared.record(message.isError ? .problem : .note, title: message.text,
+                                        area: "Settings ▸ AI Assistants")
+        }
+    }
 
     #if DEBUG
     let debugBuild = true

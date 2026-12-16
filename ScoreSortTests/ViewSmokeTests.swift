@@ -35,6 +35,12 @@ struct ViewSmokeTests {
         _ = host.fittingSize
     }
 
+    @Test("Report a Problem renders")
+    func reportProblem() {
+        render(ReportProblemView(report: ProblemReport.current(tab: "Combine PDFs", paper: "A4", entries: []),
+                                 onClose: {}))
+    }
+
     @Test("Combine tab renders")
     func combineTab() {
         render(CombineView(showingKeyboardHelp: .constant(false), menuState: CombineMenuState()))

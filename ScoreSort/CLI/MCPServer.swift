@@ -18,6 +18,7 @@
 //
 
 import Foundation
+import os
 
 enum ScoreSortMCPServer {
 
@@ -403,6 +404,7 @@ enum ScoreSortMCPServer {
             // other paths. Checked here, so the terminal command is unaffected.
             try access.check(paths(in: parsed, command: tool.command))
             let result = try spec.run(parsed)
+            commandLog.notice("tool \(tool.command, privacy: .public) finished, error: \(result.isError, privacy: .public)")
             var content: [[String: Any]] = [["type": "text", "text": result.text + "\n\n" + jsonText(result.json)]]
             for url in result.images.prefix(12) {
                 guard let data = try? Data(contentsOf: url) else { continue }
@@ -414,7 +416,9 @@ enum ScoreSortMCPServer {
             }
             return ["content": content, "structuredContent": result.json, "isError": result.isError]
         } catch {
-            return errorResult((error as? CommandError)?.message ?? error.localizedDescription)
+            let message = (error as? CommandError)?.message ?? error.localizedDescription
+            commandLog.error("tool \(tool.command, privacy: .public) failed: \(message, privacy: .private)")
+            return errorResult(message)
         }
     }
 

@@ -16,7 +16,30 @@ import Sparkle
 
 // MARK: - App State
 class AppState: ObservableObject {
-    @Published var selectedTab = 0
+    @Published var selectedTab = 0 {
+        didSet { DiagnosticLog.shared.currentArea = Self.areaName(forTab: selectedTab) }
+    }
+    /// Help ▸ Report a Problem's report, while its sheet is open.
+    @Published var problemReport: ProblemReport?
+
+    /// What Report a Problem calls a tab.
+    static func areaName(forTab tab: Int) -> String {
+        switch AppTab(rawValue: tab) {
+        case .combine: return "Combine PDFs"
+        case .rename:  return "Rename Files"
+        case .split:   return "Split PDF"
+        case .rotate:  return "Rotate Pages"
+        case .stamp:   return "Stamp"
+        case nil:      return "ScoreSort"
+        }
+    }
+
+    /// Opens Report a Problem with this session's notes.
+    @MainActor func showProblemReport() {
+        problemReport = ProblemReport.current(tab: Self.areaName(forTab: selectedTab),
+                                              paper: PaperSize.current.name,
+                                              entries: DiagnosticLog.shared.all)
+    }
     @Published var showingKeyboardHelp = false
     @Published var showingWelcomeTour = false
     let combineMenuState = CombineMenuState()
@@ -321,6 +344,11 @@ struct HelpCommands: Commands {
 
             Divider()
             OpenAIAssistantsSettingsButton()
+
+            Divider()
+            Button("Report a Problem\u{2026}") {
+                appState.showProblemReport()
+            }
         }
     }
 }
@@ -541,6 +569,9 @@ struct ContentView: View {
             .onReceive(ExternalOpenQueue.shared.$pending) { urls in
                 guard !urls.isEmpty else { return }
                 DispatchQueue.main.async { appState.handleOpenedFiles(ExternalOpenQueue.shared.take()) }
+            }
+            .sheet(item: $appState.problemReport) { report in
+                ReportProblemView(report: report) { appState.problemReport = nil }
             }
             .sheet(item: $appState.openChoice) { choice in
                 OpenChoiceView(choice: choice) { tab in
@@ -2144,8 +2175,10 @@ extension Binding {
     }
 }
 
-/// Convenience wrapper so call sites don't repeat the NSAlert boilerplate.
+/// Convenience wrapper so call sites don't repeat the NSAlert boilerplate. Every alert is
+/// noted for Report a Problem (`DiagnosticLog`, names hidden).
 func showNSAlert(title: String, message: String, isError: Bool) {
+    DiagnosticLog.shared.record(isError ? .problem : .note, title: title, message: message)
     let alert = NSAlert()
     alert.messageText = title
     alert.informativeText = message

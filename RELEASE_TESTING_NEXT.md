@@ -94,6 +94,8 @@ The tab's code was split into several files, so run the everyday flow once.
   - [ ] Split Double Pages: the cut can be adjusted and pages skipped.
   - [ ] The stamp position buttons are named.
 
+- [ ] **Ben** **Report a Problem (#20):** make something go wrong (for example, Actions ▸ Undo Last Rename… with nothing to undo), then Help ▸ Report a Problem…. The window lists it with no file or folder names. **Email Report…** opens a Mail draft to scoresort@benperche.com with the report filled in; send it and check it reaches your Gmail through the Porkbun forwarding. **Copy Report** copies it.
+
 ## 7. AI assistants (Claude app / command line)
 
 - [ ] **Ben** **Shared folders only (#6):** in Claude, ask it to work on a PDF outside your shared folder. It should be refused, with a message telling you to share the folder. Tick **Also allow files and folders I give by path** and it works.

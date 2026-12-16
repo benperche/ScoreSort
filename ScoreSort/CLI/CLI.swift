@@ -13,6 +13,7 @@
 //
 
 import Foundation
+import os
 
 /// One command: its name, help, the options it accepts, and what it does.
 struct CommandSpec {
@@ -81,10 +82,12 @@ enum ScoreSortCLI {
                                                   valueOptions: spec.valueOptions,
                                                   flagOptions: spec.flagOptions.union(["json"]))
             let result = try spec.run(args)
+            commandLog.notice("\(verb, privacy: .public) finished, exit \(result.exitCode, privacy: .public)")
             print(wantsJSON ? jsonText(result.json) : result.text)
             return result.exitCode
         } catch {
             let message = (error as? CommandError)?.message ?? error.localizedDescription
+            commandLog.error("\(verb, privacy: .public) failed: \(message, privacy: .private)")
             if wantsJSON {
                 print(jsonText(["ok": false, "error": message]))
             } else {
