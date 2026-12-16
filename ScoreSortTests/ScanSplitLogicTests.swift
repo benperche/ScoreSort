@@ -463,6 +463,24 @@ struct ScanSplitRenderingTests {
         #expect(!looksLikeDoublePageScan(document(sizes: [(876, 1216), (842, 1240), (865, 1223)])))
     }
 
+    @Test("Suggest Splits warns about pages still side by side, not landscape parts or cut pages (#40)")
+    func sideBySideForSuggestSplits() {
+        #expect(pagesLookSideBySide(document(sizes: [(662, 937), (1326, 933), (659, 936), (1329, 950)])))
+        #expect(pagesLookSideBySide(document(sizes: [(1191, 842), (1191, 842), (1191, 842)])))   // flatbed A3
+        #expect(pagesLookSideBySide(document(sizes: [(1224, 792), (1224, 792)])))                // Tabloid
+        #expect(!pagesLookSideBySide(document(sizes: [(842, 595), (842, 595), (842, 595)])))     // A4 landscape part
+        #expect(!pagesLookSideBySide(document(sizes: [(792, 612), (792, 612)])))                 // Letter landscape
+        #expect(!pagesLookSideBySide(document(sizes: [(595, 842), (595, 842)])))
+
+        // Split Double Pages cuts with the crop box; the media box keeps the whole sheet.
+        let cut = document(sizes: [(1330, 935), (1330, 935), (1330, 935), (1330, 935)])
+        for i in 0..<cut.pageCount {
+            cut.page(at: i)?.setBounds(CGRect(x: i % 2 == 0 ? 0 : 665, y: 0, width: 665, height: 935), for: .cropBox)
+        }
+        #expect(isA3Landscape(cut))           // why the load-time check can't be reused
+        #expect(!pagesLookSideBySide(cut))
+    }
+
     @Test("Identical landscape sheets are a uniform-sheet scan")
     func uniformSheets() {
         #expect(isUniformSheetScan(document(sizes: [(1191, 842), (1191, 842), (1190, 843)])))

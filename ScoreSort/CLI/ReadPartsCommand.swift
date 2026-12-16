@@ -31,6 +31,10 @@ extension ScoreSortCLI {
             names with `preview --top --sheet` before splitting. Pages that can't be read
             are reported; with too few read, nothing is suggested.
 
+            Scans with two pages side by side are read a sheet at a time, so two parts can
+            come back as one: it says so ("doublePages": true). Cut them with `split-scans`
+            first and read the cut PDF instead.
+
               --pages     Only read these pages, e.g. 1-3,7 (no parts are suggested then).
               --ensemble  Whose instrument names to read the parts as (default band; it
                           matters for "Baritone": a saxophone in jazz).
@@ -77,6 +81,14 @@ extension ScoreSortCLI {
         var json: [String: Any] = ["ok": true, "file": file.path, "pageCount": doc.pageCount,
                                    "pagesRead": reading.pagesRead, "pages": pageEntries]
         var hints: [String] = []
+        // Read each side-by-side pair as one page, parts merge (#40): say so first.
+        let doublePages = pagesLookSideBySide(doc)
+        json["doublePages"] = doublePages
+        if doublePages {
+            let warning = "These pages look like two pages side by side, so parts can merge."
+            text += "\n" + warning + "\n"
+            hints.append(warning + " Cut them with `split-scans` first, then read the cut PDF.")
+        }
         if !whole {
             hints.append("Only some pages were read, so no parts are suggested. Leave out --pages to suggest parts.")
         } else if let problem = reading.problem {

@@ -33,7 +33,7 @@ Everything in Step 1 now goes through one new model, so check that the everyday 
 ### Suggest Splits (new, #17)
 - [ ] **Ben** `Ebony Hn Trumpets.pdf`: Split Double Pages first, then **Suggest Splits**. Progress shows, the list shows parts and names, Apply sets them, and ⌘Z undoes all of it in one go.
 - [ ] **Ben** Cancel while it's reading: nothing changes.
-- [ ] **Ben** Run it on an **uncut** double-page scan (Ebony Rhythm): Guitar and Harp may merge (section 9). Should it tell you to Split Double Pages first?
+- [ ] **Ben** Run it on an **uncut** double-page scan (Ebony Rhythm): it says the pages look side by side before reading. **Split Double Pages…** (Return) opens the cutting sheet; **Read Anyway** reads them as they are; Cancel does nothing. On the cut pages, or a landscape A4 part, it doesn't ask (#40).
 - [ ] **Ben** A single-part file (e.g. `02 Ebony Alto 1.pdf`): one clear message, nothing applied.
 - [ ] **Ben** A printed (typeset) multi-part PDF of your own: how good are the suggestions?
 - [ ] **Ben** Is "Suggest Splits" with its icon clear in the toolbar? Is it in **Actions ▸ Suggest Splits…**?

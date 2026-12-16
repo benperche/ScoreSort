@@ -91,13 +91,13 @@ struct ViewSmokeTests {
     func suggestSplitsSheet() {
         let doc = PDFDocument()
         for i in 0..<3 { doc.insert(PDFPage(), at: i) }
-        render(SuggestSplitsSheet(suggestion: SplitSuggestion(document: doc, ensemble: .band), onApply: { _ in }, onClose: {}))
+        render(SuggestSplitsSheet(suggestion: SplitSuggestion(document: doc, ensemble: .band), onApply: { _ in }, onSplitDoublePages: {}, onClose: {}))
         let found = PartReading(pageNames: ["Horn", nil, "Trumpet 1"], pagesRead: 3,
                                 parts: [SuggestedPart(startPage: 0, name: "Horn"), SuggestedPart(startPage: 2, name: "")],
                                 problem: nil, method: "titles")
-        render(SuggestSplitsSheet(suggestion: SplitSuggestion(total: 3, reading: found), onApply: { _ in }, onClose: {}))
+        render(SuggestSplitsSheet(suggestion: SplitSuggestion(total: 3, reading: found), onApply: { _ in }, onSplitDoublePages: {}, onClose: {}))
         let none = PartReading(pageNames: [nil, nil], pagesRead: 0, parts: [], problem: "ScoreSort couldn't read the pages on this Mac.", method: nil)
-        render(SuggestSplitsSheet(suggestion: SplitSuggestion(total: 2, reading: none), onApply: { _ in }, onClose: {}))
+        render(SuggestSplitsSheet(suggestion: SplitSuggestion(total: 2, reading: none), onApply: { _ in }, onSplitDoublePages: {}, onClose: {}))
     }
 
     @Test("Bookmark split sheet renders")

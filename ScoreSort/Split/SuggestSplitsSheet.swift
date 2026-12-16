@@ -20,6 +20,9 @@ final class SplitSuggestion: ObservableObject, Identifiable {
     @Published private(set) var read = 0
     /// What reading found; nil while reading.
     @Published private(set) var reading: PartReading?
+    /// The pages still hold two pages side by side (`pagesLookSideBySide`, #40): the sheet
+    /// asks first — Split Double Pages, or read anyway — and reads nothing until answered.
+    @Published private(set) var askingAboutDoublePages: Bool
 
     private let pages: [PDFPage]
     private let order: [String]
@@ -29,6 +32,7 @@ final class SplitSuggestion: ObservableObject, Identifiable {
         pages = (0..<document.pageCount).compactMap { document.page(at: $0) }
         total = pages.count
         order = InstrumentOrders.getOrder(for: ensemble)
+        askingAboutDoublePages = pagesLookSideBySide(document)
     }
 
     /// A finished run, as the sheet shows it (previews and tests).
@@ -38,11 +42,19 @@ final class SplitSuggestion: ObservableObject, Identifiable {
         order = []
         read = total
         self.reading = reading
+        askingAboutDoublePages = false
     }
 
-    /// Reads every page in the background, then works out the parts.
+    /// "Read Anyway": the person wants these pages read as they are.
+    func readAnyway() async {
+        askingAboutDoublePages = false
+        await start()
+    }
+
+    /// Reads every page in the background, then works out the parts. Waits while the sheet is
+    /// asking about double pages.
     func start() async {
-        guard reading == nil else { return }
+        guard reading == nil, !askingAboutDoublePages else { return }
         let lines = await PageTextCache.shared.read(pages, cancel: cancelFlag) { [weak self] n in
             guard let self else { return }
             self.read = max(self.read, n)
@@ -67,13 +79,30 @@ final class SplitSuggestion: ObservableObject, Identifiable {
 struct SuggestSplitsSheet: View {
     @ObservedObject var suggestion: SplitSuggestion
     let onApply: ([SuggestedPart]) -> Void
+    /// Close this sheet and open Split Double Pages (#40).
+    let onSplitDoublePages: () -> Void
     let onClose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Suggest Splits")
                 .font(.headline)
-            if let reading = suggestion.reading {
+            if suggestion.askingAboutDoublePages {
+                Text("These pages look like two pages side by side.")
+                    .font(.callout.weight(.semibold))
+                Text("Suggest Splits reads each sheet as one page, so two parts can end up as one. Split Double Pages first, then suggest splits on the single pages.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button("Read Anyway") { Task { await suggestion.readAnyway() } }
+                    Spacer()
+                    Button("Cancel") { onClose() }
+                        .keyboardShortcut(.cancelAction)
+                    Button("Split Double Pages\u{2026}") { onSplitDoublePages() }
+                        .keyboardShortcut(.defaultAction)
+                }
+            } else if let reading = suggestion.reading {
                 result(reading)
             } else {
                 ProgressView(value: Double(suggestion.read), total: Double(max(suggestion.total, 1)))

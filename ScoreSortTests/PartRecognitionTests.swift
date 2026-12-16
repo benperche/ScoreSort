@@ -282,6 +282,19 @@ struct CLIReadPartsTests {
         #expect(pages.allSatisfy { $0["read"] as? Bool == false })
     }
 
+    @Test("Pages still side by side are flagged, with split-scans first (#40)")
+    func doublePages() throws {
+        let url = temporaryFolder("readparts").appendingPathComponent("Uncut.pdf")
+        writeDrawnPDF(pages: 3, size: CGSize(width: 1330, height: 935), to: url)
+        let result = try ScoreSortCLI.runReadParts(file: url, pages: nil, order: band, recognise: { $0.map { _ in [] } })
+        #expect(result.json["doublePages"] as? Bool == true)
+        #expect((result.json["hints"] as? [String])?.contains { $0.contains("split-scans") } == true)
+        #expect(result.text.contains("side by side"))
+
+        let single = try ScoreSortCLI.runReadParts(file: pdf(pages: 3), pages: nil, order: band, recognise: { $0.map { _ in [] } })
+        #expect(single.json["doublePages"] as? Bool == false)
+    }
+
     @Test("--pages reads only those pages and suggests no parts")
     func somePages() throws {
         var asked = 0

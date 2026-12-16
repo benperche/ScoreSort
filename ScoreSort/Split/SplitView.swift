@@ -162,6 +162,11 @@ struct SplitView: View {
                     model.applySuggestedParts(parts)
                     isViewFocused = true
                 },
+                onSplitDoublePages: {
+                    splitSuggestion = nil
+                    // One sheet at a time: let this one finish dismissing first.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { requestScanSplit() }
+                },
                 onClose: { splitSuggestion = nil }
             )
         }
@@ -830,7 +835,8 @@ struct SplitView: View {
     }
 
     /// Suggest Splits (#17): reads the pages in a sheet with progress and Cancel, then offers
-    /// the parts it found to apply or dismiss. Part names follow Step 2's ensemble.
+    /// the parts it found to apply or dismiss. Part names follow Step 2's ensemble. Pages that
+    /// still hold two pages side by side are asked about first (#40).
     private func requestSuggestedSplits() {
         guard let doc = model.document, splitSuggestion == nil else { return }
         splitSuggestion = SplitSuggestion(document: doc, ensemble: prefixEnsembleType)

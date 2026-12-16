@@ -425,6 +425,27 @@ func looksLikeDoublePageScan(_ doc: PDFDocument) -> Bool {
     return sizes.count > 1 && wide * 4 >= doc.pageCount
 }
 
+/// True when the pages, as they show (the crop box, turned by any rotation), still hold two
+/// pages side by side — what Suggest Splits and `read-parts` warn about (#40), because they
+/// read each side-by-side pair as one page and parts can merge. Either a double-page scan
+/// (`looksLikeDoublePageScan`), or most pages wider than tall *and* bigger than a single
+/// sheet (over 1000 pt across: A3 or Tabloid, not A4 or Letter landscape), so a landscape part
+/// isn't caught. Unlike the load-time checks (`isA3Landscape` reads the media box), it's
+/// false once Split Double Pages has cut the pages, since each piece's crop box is one page.
+func pagesLookSideBySide(_ doc: PDFDocument) -> Bool {
+    if looksLikeDoublePageScan(doc) { return true }
+    guard doc.pageCount > 0 else { return false }
+    var doubled = 0
+    for i in 0..<doc.pageCount {
+        guard let page = doc.page(at: i) else { continue }
+        let b = page.bounds(for: .cropBox)
+        var w = b.width, h = b.height
+        if page.rotation % 180 != 0 { swap(&w, &h) }
+        if h > 0, w / h >= 1.2, w > 1000 { doubled += 1 }
+    }
+    return doubled * 2 > doc.pageCount
+}
+
 /// True when every page is the same landscape sheet — a flatbed scan of A3 (or any
 /// uniform two-up) sheets, where one cut in the same place on every page is what's
 /// wanted, rather than hunting for each scan's gutter. Sizes may differ by a point or two.
