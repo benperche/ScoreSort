@@ -46,7 +46,7 @@ extension ScoreSortCLI {
                                  json: ["ok": true, "nothingToUndo": true, "files": [Any](), "problems": [Any]()])
         }
         let files: [[String: Any]] = report.restored.map { ["from": $0.from.path, "to": $0.to.path] }
-        let problems: [[String: Any]] = report.problems.map { ["file": $0.name, "reason": $0.reason] }
+        let problems: [[String: Any]] = report.problems.map { ["file": $0.name, "reason": $0.reason, "path": $0.path] }
         var lines = report.restored.map { "  \($0.from.lastPathComponent) → \($0.to.lastPathComponent)" }
         lines += report.problems.map { "  \($0.name): can't be put back — \($0.reason)" }
         let n = report.restored.count

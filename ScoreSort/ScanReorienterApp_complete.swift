@@ -2181,10 +2181,48 @@ func showNSAlert(title: String, message: String, isError: Bool) {
     DiagnosticLog.shared.record(isError ? .problem : .note, title: title, message: message)
     let alert = NSAlert()
     alert.messageText = title
-    alert.informativeText = message
+    setMessage(message, on: alert)
     alert.alertStyle = isError ? .critical : .informational
     alert.addButton(withTitle: "OK")
     alert.runModal()
+}
+
+/// Puts `message` on `alert`, keeping the alert on the screen: a long message's first paragraph
+/// stays as the alert's text and the rest scrolls in a box of fixed height
+/// (`alertMessageParts`). Every alert with a message that can grow — a list of files — should
+/// be given its text this way, never through `informativeText` directly.
+func setMessage(_ message: String, on alert: NSAlert) {
+    let parts = alertMessageParts(message)
+    alert.informativeText = parts.summary
+    guard let details = parts.details else { return }
+
+    let width: CGFloat = 400
+    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 200))
+    scroll.hasVerticalScroller = true
+    scroll.autohidesScrollers = true
+    scroll.borderType = .bezelBorder
+
+    let text = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 200))
+    text.string = details
+    text.isEditable = false
+    text.isSelectable = true
+    text.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+    text.textColor = .labelColor
+    text.textContainerInset = NSSize(width: 6, height: 6)
+    text.isVerticallyResizable = true
+    text.isHorizontallyResizable = false
+    text.autoresizingMask = [.width]
+    text.textContainer?.widthTracksTextView = true
+    text.setAccessibilityLabel("Details")
+    scroll.documentView = text
+
+    // Only as tall as the text needs, up to a height that leaves the buttons on any screen.
+    if let container = text.textContainer, let layout = text.layoutManager {
+        layout.ensureLayout(for: container)
+        let needed = layout.usedRect(for: container).height + 2 * text.textContainerInset.height + 4
+        scroll.frame.size.height = min(240, max(60, ceil(needed)))
+    }
+    alert.accessoryView = scroll
 }
 
 /// Two-button confirmation for an irreversible action. Returns true if the user confirms.
@@ -2192,7 +2230,7 @@ func showNSAlert(title: String, message: String, isError: Bool) {
 func confirmNSAlert(title: String, message: String, confirmTitle: String) -> Bool {
     let alert = NSAlert()
     alert.messageText = title
-    alert.informativeText = message
+    setMessage(message, on: alert)
     alert.alertStyle = .warning
     let confirmButton = alert.addButton(withTitle: confirmTitle)
     confirmButton.hasDestructiveAction = true

@@ -100,8 +100,9 @@ func createFolderRecording(_ folder: URL, into created: inout [URL]) throws {
 struct UndoRenameReport {
     /// Files put back (or, when planning, that would be): where each is now → its old place.
     var restored: [(from: URL, to: URL)] = []
-    /// Files that couldn't be put back, and why.
-    var problems: [(name: String, reason: String)] = []
+    /// Files that couldn't be put back, and why. `path` is where the rename left the file; the
+    /// reason doesn't repeat it, so a list of them stays short enough to read in an alert.
+    var problems: [(name: String, reason: String, path: String)] = []
     /// Folders the rename made that were removed, now empty.
     var removedFolders: [URL] = []
     /// There was no rename to undo.
@@ -128,13 +129,13 @@ func undoLastRename(apply: Bool, journalAt url: URL? = RenameJournal.defaultURL)
         let now = URL(fileURLWithPath: move.to)
         let old = URL(fileURLWithPath: move.from)
         guard fm.fileExists(atPath: now.path) else {
-            report.problems.append((now.lastPathComponent, "it isn't at \(now.path) any more — moved or deleted since"))
+            report.problems.append((now.lastPathComponent, movedSinceRenameReason, now.path))
             stillToUndo.append(move)
             continue
         }
         // A different file has the old name. (The same file, as when only the case changed, is fine.)
         if fm.fileExists(atPath: old.path) && !isSameFile(old, now) {
-            report.problems.append((now.lastPathComponent, "another file is now called “\(old.lastPathComponent)”"))
+            report.problems.append((now.lastPathComponent, "another file is now called “\(old.lastPathComponent)”", now.path))
             stillToUndo.append(move)
             continue
         }
@@ -143,7 +144,7 @@ func undoLastRename(apply: Bool, journalAt url: URL? = RenameJournal.defaultURL)
                 try fm.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fm.moveItem(at: now, to: old)
             } catch {
-                report.problems.append((now.lastPathComponent, error.localizedDescription))
+                report.problems.append((now.lastPathComponent, error.localizedDescription, now.path))
                 stillToUndo.append(move)
                 continue
             }
@@ -173,7 +174,12 @@ func undoLastRename(apply: Bool, journalAt url: URL? = RenameJournal.defaultURL)
     return report
 }
 
-/// A sentence for the user about an undo that was carried out.
+/// Why a file the rename moved can't be put back when it's no longer where the rename left it.
+let movedSinceRenameReason = "moved or deleted after the rename"
+
+/// A sentence for the user about an undo that was carried out. Files that failed for the same
+/// reason are listed together, by name only, a few at a time: one alert once listed 18 full
+/// Google Drive paths and pushed its OK button off the screen.
 func undoRenameSummary(_ report: UndoRenameReport) -> (title: String, message: String, isError: Bool) {
     if report.nothingToUndo {
         return ("Nothing to Undo", "There's no rename to undo.", false)
@@ -185,8 +191,29 @@ func undoRenameSummary(_ report: UndoRenameReport) -> (title: String, message: S
             + report.removedFolders.map(\.lastPathComponent).joined(separator: ", ") + "."
     }
     guard !report.problems.isEmpty else { return ("Rename Undone", message, false) }
-    let shown = report.problems.prefix(8).map { "\($0.name): \($0.reason)" }.joined(separator: "\n")
-    message += "\n\n\(report.problems.count) couldn't be put back:\n" + shown
-    if report.problems.count > 8 { message += "\n…and \(report.problems.count - 8) more" }
+    let count = report.problems.count
+    message += "\n\n\(count) file\(count == 1 ? "" : "s") couldn't be put back."
+    // The reasons in the order they first came up, each with its files.
+    var reasons: [String] = []
+    var names: [String: [String]] = [:]
+    for problem in report.problems {
+        if names[problem.reason] == nil { reasons.append(problem.reason) }
+        names[problem.reason, default: []].append(problem.name)
+    }
+    let shownPerReason = 5
+    for reason in reasons {
+        let files = names[reason] ?? []
+        let heading = files.count == 1 ? "\n\n\(sentenceCased(reason)):" : "\n\n\(sentenceCased(reason)) (\(files.count) files):"
+        message += heading + "\n" + files.prefix(shownPerReason).joined(separator: "\n")
+        if files.count > shownPerReason { message += "\n…and \(files.count - shownPerReason) more" }
+    }
+    if names[movedSinceRenameReason] != nil {
+        message += "\n\nPut them back where the rename left them and choose Undo Last Rename again to finish."
+    }
     return (n == 0 ? "Couldn\u{2019}t Undo the Rename" : "Rename Partly Undone", message, true)
+}
+
+/// "moved or deleted…" → "Moved or deleted…".
+private func sentenceCased(_ text: String) -> String {
+    text.prefix(1).uppercased() + text.dropFirst()
 }

@@ -45,6 +45,7 @@ _Draft for the next release after 1.11.0. Keep adding to this as more changes la
 
 ## 🐞 Fixed
 
+- **Long messages no longer push the OK button off the screen.** When a message lists a lot of files, the list now scrolls in a box inside the message, so the window stays a sensible size. Undo Rename's message, which could fill the whole screen with folder paths, now lists just the file names, grouped by what went wrong, and says how to finish the undo.
 - **ScoreSort opens normally while Claude is running.** If you've connected ScoreSort to the Claude app, opening ScoreSort (from the Dock, Finder or **Open With**) could do nothing at all, because your Mac mistook Claude's behind-the-scenes ScoreSort helper for ScoreSort itself. It no longer does.
 - **Your presets and stamps are protected if their file is ever damaged.** ScoreSort used to start again from an empty list, and the next change you made wrote over the old file. It now keeps the old file beside the new one, loads everything it can still read, and tells you where the copy is. It also tells you if saving them fails. The Renamer's instrument order has the same protection.
 - **Previews made for an AI assistant no longer replace earlier ones.** Saving page previews into a folder that already held previews of the same PDF used to write over them without asking. It now stops and says so, like every other ScoreSort command.

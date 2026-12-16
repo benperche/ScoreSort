@@ -330,9 +330,10 @@ class RenamerManager: ObservableObject {
             // volume): actionable guidance instead of a wall of failures.
             let alert = NSAlert()
             alert.messageText = "Can’t Rename Files Here"
-            alert.informativeText = readOnlyLocationMessage(folderName: folderURL?.lastPathComponent)
+            let message = readOnlyLocationMessage(folderName: folderURL?.lastPathComponent)
+            setMessage(message, on: alert)
             alert.alertStyle = .warning
-            DiagnosticLog.shared.record(.problem, title: alert.messageText, message: alert.informativeText)
+            DiagnosticLog.shared.record(.problem, title: alert.messageText, message: message)
             alert.runModal()
             return
         }
@@ -348,10 +349,11 @@ class RenamerManager: ObservableObject {
 
         if !errors.isEmpty {
             let errorAlert = NSAlert()
+            let fullMessage: String
             if sawPermissionError && successCount == 0 {
                 // All failures were permission-related — show the friendly guidance.
                 errorAlert.messageText = "Can’t Rename Files Here"
-                errorAlert.informativeText = readOnlyLocationMessage(folderName: folderURL?.lastPathComponent)
+                fullMessage = readOnlyLocationMessage(folderName: folderURL?.lastPathComponent)
             } else {
                 errorAlert.messageText = "Partial Success"
                 let errorList = errors.prefix(5).joined(separator: "\n")
@@ -360,10 +362,11 @@ class RenamerManager: ObservableObject {
                 if sawPermissionError {
                     message += "\n\nSome files are in a read-only location (e.g. Dropbox, Google Drive, iCloud, or a locked folder)."
                 }
-                errorAlert.informativeText = message
+                fullMessage = message
             }
+            setMessage(fullMessage, on: errorAlert)
             errorAlert.alertStyle = .warning
-            DiagnosticLog.shared.record(.problem, title: errorAlert.messageText, message: errorAlert.informativeText)
+            DiagnosticLog.shared.record(.problem, title: errorAlert.messageText, message: fullMessage)
             errorAlert.runModal()
         }
 

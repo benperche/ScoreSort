@@ -992,7 +992,7 @@ struct CombineView: View {
                         DiagnosticLog.shared.record(.note, title: title, message: message)
                         let alert = NSAlert()
                         alert.messageText = title
-                        alert.informativeText = message
+                        setMessage(message, on: alert)
                         alert.alertStyle = .informational
                         alert.addButton(withTitle: "OK")
                         alert.addButton(withTitle: "Open in Preview")
