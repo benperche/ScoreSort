@@ -172,6 +172,34 @@ struct PartRecognitionRobustnessTests {
         #expect(reading.parts == [SuggestedPart(startPage: 0, name: "Alto Saxophone 1")])
     }
 
+    @Test("a one-part file takes its first page's name, never a doubling further on (#41)")
+    func doublingLaterIsNotTheName() {
+        // 05 Ebony Tenor 2: page 1's name unread, "Bass Clarinet" (a doubling) at the top of page 2.
+        let unread: [[RecognizedLine]?] = [[line("EBONY CONCERTO", x: 0.4, y: 0.17, h: 0.04)],
+                                           [line("Bass Clarinet", y: 0.06)], []]
+        #expect(readParts(unread, order: band).parts == [SuggestedPart(startPage: 0, name: "")])
+
+        let named: [[RecognizedLine]?] = [firstPage("Tenor Sax 2"), [line("Bass Clarinet", y: 0.06)], []]
+        #expect(readParts(named, order: band).parts == [SuggestedPart(startPage: 0, name: "Tenor Saxophone 2")])
+
+        // A score with a cover: "Score" from page 2 still names it.
+        let staves = ["Flute", "Clarinet", "Alto Sax", "Trumpet"].enumerated().map { i, s in line(s, y: 0.22 + CGFloat(i) * 0.04) }
+        let score: [[RecognizedLine]?] = [[line("EBONY CONCERTO", x: 0.4, y: 0.17, h: 0.04)],
+                                          [line("EBONY CONCERTO", x: 0.4, y: 0.05, h: 0.04)] + staves, staves]
+        #expect(readParts(score, order: band).parts == [SuggestedPart(startPage: 0, name: "Score")])
+    }
+
+    @Test("a line telling the player to change instrument is never the part name (#41)")
+    func instrumentChangeLines() {
+        for text in ["to Bass Clarinet", "Take Flute", "muta in A", "Change to Soprano Sax", "CHG. TO CLAR."] {
+            #expect(isInstrumentChangeLine(text), "\(text)")
+            #expect(partNameMatch(in: [line(text, y: 0.08)], matcher: InstrumentMatcher(order: band)) == nil, "\(text)")
+        }
+        for text in ["Tenor Saxophone 2", "Alto Sax 1 / doubling Flute", "Trombone 2", "Tuba"] {
+            #expect(!isInstrumentChangeLine(text), "\(text)")
+        }
+    }
+
     @Test("without titles, parts start where the name changes")
     func byName() {
         let pages: [[RecognizedLine]?] = [[line("Flute", y: 0.08)], [], [line("Oboe", y: 0.08)], [line("Oboe", y: 0.05)]]

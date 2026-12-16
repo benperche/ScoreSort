@@ -269,6 +269,15 @@ nonisolated func isBracketedLine(_ text: String) -> Bool {
     return t.hasPrefix("(") || t.hasPrefix("[") || (t.hasSuffix(")") && t.contains("("))
 }
 
+/// True for a line telling the player to change instrument ("to Bass Clarinet", "Take Flute",
+/// "muta in A", "change to Soprano Sax") — a doubling inside a part, never its name (#41).
+nonisolated func isInstrumentChangeLine(_ text: String) -> Bool {
+    let words = normalisedPartText(text).split(separator: " ").map(String.init)
+    guard let first = words.first else { return false }
+    if ["to", "take", "muta"].contains(first) { return true }
+    return words.count >= 2 && ["change", "switch", "chg"].contains(first) && words[1] == "to"
+}
+
 /// True for a page that is a score rather than a part: three or more different instruments
 /// named in the area read (a score labels its staves down the left edge).
 nonisolated func looksLikeScorePage(_ lines: [RecognizedLine], matcher: InstrumentMatcher) -> Bool {
@@ -298,7 +307,7 @@ nonisolated func partNameMatch(in lines: [RecognizedLine], matcher: InstrumentMa
               text.split(separator: " ").count <= 6,
               line.box.minY < partNameTopFraction, line.box.minX < partNameRightLimit,
               line.box.height >= partNameMinHeight,
-              !isBracketedLine(line.text), !repeated.contains(text),
+              !isBracketedLine(line.text), !isInstrumentChangeLine(line.text), !repeated.contains(text),
               let m = matcher.match(line.text, forgiving: line.confidence >= 0.5) else { return nil }
         return (line, m)
     }
@@ -535,7 +544,10 @@ nonisolated struct PartReading: Equatable, Sendable {
 /// - when a title (or composer) is repeated on pages in separate runs, **each of those pages
 ///   starts a part**, named from its own part name or left blank — so a misread name still
 ///   gets its split, and an instrument named inside a part (a doubling, a cue) doesn't;
-/// - when only the first page has a title, it's one part;
+/// - when only the first page has a title, it's one part, named from **that page only**: the
+///   title marks it as the part's first page, so a name further on is a doubling or a cue
+///   ("Bass Clarinet" in a tenor sax part, #41), and a blank beats a wrong name. Except
+///   "Score", which may come from the next two pages, after a cover;
 /// - otherwise, where the part name changes (`suggestedParts(pageNames:)`).
 nonisolated func readParts(_ pages: [[RecognizedLine]?], order: [String]) -> PartReading {
     let matcher = InstrumentMatcher(order: order)
@@ -566,7 +578,9 @@ nonisolated func readParts(_ pages: [[RecognizedLine]?], order: [String]) -> Par
         let parts = starts.map { SuggestedPart(startPage: $0, name: names[$0] ?? "") }
         return PartReading(pageNames: names, pagesRead: readable.count, parts: parts, problem: nil, method: "titles")
     case .onlyFirst:
-        let name = names.prefix(3).compactMap { $0 }.first ?? ""
+        // A score's first page may be a cover with no staves (Ebony Concerto's is), so "Score"
+        // can come from the next pages too; a doubling never reads as "Score".
+        let name = names.first.flatMap { $0 } ?? (names.prefix(3).contains("Score") ? "Score" : "")
         return PartReading(pageNames: names, pagesRead: readable.count,
                            parts: [SuggestedPart(startPage: 0, name: name)], problem: nil, method: "titles")
     case .none:
