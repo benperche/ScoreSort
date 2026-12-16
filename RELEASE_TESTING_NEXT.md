@@ -82,7 +82,7 @@ The tab's code was split into several files, so run the everyday flow once.
   - [ ] An image → Combine or Stamp.
   - [ ] Only ever **one** window.
   - [ ] ScoreSort did **not** become your default PDF app.
-- [ ] **Ben** **Opening ScoreSort while Claude is running (#38, possible release blocker):** with Claude open and connected, use a few ScoreSort tools in a chat, then open ScoreSort from the Dock and with Open With.
+- [ ] **Ben** **Opening ScoreSort while Claude is running (#38, fixed 16 Dec):** quit and reopen Claude so it starts the new helper. Use a few ScoreSort tools in a chat (read a part list, preview a PDF), then open ScoreSort from the Dock and with Open With: it should open every time.
 - [ ] **Ben** **Open/Save panels are sheets** in Split, Rotate, Stamp and Rename (they slide down from the window). Pressing Delete in the panel's file list does nothing to the tab behind.
 - [ ] **Ben** **Damaged presets/stamps file:** with ScoreSort quit, copy `~/Library/Application Support/ScoreSort/ensemble-presets.json` somewhere safe, put junk in the original, then open ScoreSort. A banner says it kept a copy and loaded what it could. Put your copy back afterwards.
 - [ ] **Ben** **About ScoreSort** shows the GPL licence and the Sparkle credit.
@@ -137,5 +137,5 @@ The tab's code was split into several files, so run the everyday flow once.
 
 - **Finding: Suggest Splits before Split Double Pages can merge parts.** On the uncut `Ebony Rhythm.pdf`, Guitar and Harp came back as one part. Cut first, all five parts were right. Suggest Splits doesn't warn about uncut scans. A possible small fix: when the PDF looks like double pages, say "Split Double Pages first" (the app already detects this).
 - **Finding: a later page's name can win for a single-part file** (Tenor 2 → "Bass"). Worth a look: page 1's name, or none, should beat a doubling cue on page 2.
-- **Bug found: #38. ScoreSort wouldn't open while Claude's ScoreSort helper was running.** macOS listed one of Claude's `ScoreSort mcp` helper processes as the running ScoreSort app, so opening the app failed (error -600) and no window appeared. Fresh helpers didn't do it, so the trigger isn't known yet. **Ben:** with Claude open and ScoreSort connected, use a few ScoreSort tools in a chat, then open ScoreSort from the Dock, and from Finder with Open With. If it fails, this blocks the release.
+- **Bug found and fixed: #38. ScoreSort wouldn't open while Claude's ScoreSort helper was running.** Cause: opening any PDF made macOS register Claude's `ScoreSort mcp` helper as the running ScoreSort app, because Claude starts its helpers as standalone processes. Every open of ScoreSort then went to the windowless helper. Fixed 16 Dec: commands restart themselves without the app's identity. Checked through Claude's own launcher: before the fix the helper registered as ScoreSort; after it, it never does, and ScoreSort opened while the helper ran. `CommandIdentityTests` guards it, and fails with the fix switched off.
 - [ ] **Not done by Claude:** the in-app pass (Suggest Splits, Step 2 previews), because #38 stopped the app from opening. It's in sections 1 and 6 for you.

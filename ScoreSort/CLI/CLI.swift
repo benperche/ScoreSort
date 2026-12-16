@@ -95,7 +95,7 @@ enum ScoreSortCLI {
     }
 
     static var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        ScoreSortEntry.appBundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     }
 
     static func printError(_ message: String) {
