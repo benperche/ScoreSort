@@ -95,6 +95,7 @@ The tab's code was split into several files, so run the everyday flow once.
   - [ ] The stamp position buttons are named.
 
 - [ ] **Ben** **Long messages fit:** Actions ▸ Undo Last Rename… on your Silent Night folder (nothing will be renamed: the files moved) now shows a short message with the file names, and OK is on screen.
+- [ ] **Ben** **Crash report (#42):** with the released build, force a crash (Activity Monitor ▸ ScoreSort ▸ ⓘ ▸ Sample is safe; to really crash it, in Terminal: `kill -SEGV $(pgrep -x ScoreSort)`), then open ScoreSort. After a second, "ScoreSort Quit Unexpectedly" offers the report; it has the version, "What happened", a short stack with "…" and a ScoreSort build ID. **Not Now** closes it, and it isn't offered again. Claude checked this with a test build (seen only in the system log: your screen was in a full-screen Space).
 - [ ] **Ben** **Report a Problem (#20):** make something go wrong (for example, Actions ▸ Undo Last Rename… with nothing to undo), then Help ▸ Report a Problem…. The window lists it with no file or folder names. **Email Report…** opens a Mail draft to scoresort@benperche.com with the report filled in; send it and check it reaches your Gmail through the Porkbun forwarding. **Copy Report** copies it.
 
 ## 7. AI assistants (Claude app / command line)

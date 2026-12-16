@@ -131,6 +131,16 @@ nonisolated struct ProblemReport: Identifiable, Sendable {
     /// About the Mac and the app: one line each.
     let header: [String]
     let entries: [DiagnosticEntry]
+    /// A crash offered on the next launch (#42, `Logic/CrashReports.swift`): the report is the
+    /// crash instead of this session's messages.
+    var crash: CrashReport? = nil
+    /// Crashes since the last launch before the one shown.
+    var earlierCrashes = 0
+
+    /// The report of a crash, offered when ScoreSort next opens.
+    static func crash(_ crash: CrashReport, earlier: Int) -> ProblemReport {
+        ProblemReport(header: crash.header, entries: [], crash: crash, earlierCrashes: earlier)
+    }
 
     /// The details of this Mac and this copy of ScoreSort, with `entries`.
     static func current(tab: String, paper: String, entries: [DiagnosticEntry]) -> ProblemReport {
@@ -154,6 +164,7 @@ nonisolated struct ProblemReport: Identifiable, Sendable {
     /// The report, leaving out the oldest notes until it's at most `maxLength` characters (a
     /// pre-filled email has to stay short). Says how many were left out.
     func text(maxLength: Int?) -> String {
+        if let crash { return crashText(crash, maxLength: maxLength) }
         let lines = entries.map(Self.line)
         var kept = lines.count
         func build(_ count: Int) -> String {
@@ -173,6 +184,24 @@ nonisolated struct ProblemReport: Identifiable, Sendable {
         guard let maxLength else { return build(kept) }
         var result = build(kept)
         while result.count > maxLength && kept > 0 {
+            kept -= 1
+            result = build(kept)
+        }
+        return result
+    }
+
+    /// A crash's report, leaving out the outermost frames until it fits `maxLength`.
+    private func crashText(_ crash: CrashReport, maxLength: Int?) -> String {
+        func build(_ frames: Int) -> String {
+            var out = header.joined(separator: "\n") + "\n"
+            if earlierCrashes > 0 {
+                out += "(It also crashed \(earlierCrashes) other \(earlierCrashes == 1 ? "time" : "times") since it was last opened.)\n"
+            }
+            return out + "\n" + crash.body(frameCount: frames)
+        }
+        var kept = crash.frames.count
+        var result = build(kept)
+        while let maxLength, result.count > maxLength, kept > 0 {
             kept -= 1
             result = build(kept)
         }
@@ -209,11 +238,24 @@ nonisolated struct ProblemReport: Identifiable, Sendable {
     /// link especially — cut off a long one.
     static let emailReportLength = 1_500
 
+    /// A crash email's opening.
+    static let crashEmailIntro = """
+    What were you doing when ScoreSort quit?
+
+
+    ——— Details from ScoreSort (names of your files and folders are left out) ———
+
+    """
+
     /// A new email to `problemReportAddress` with the report filled in, for the user's mail app.
     var emailURL: URL? {
-        let version = header.first ?? "ScoreSort"
-        let subject = "Problem report: \(version)"
-        let body = Self.emailIntro + text(maxLength: Self.emailReportLength)
+        let subject: String
+        if let crash {
+            subject = "Crash report: ScoreSort \(crash.appVersion) (build \(crash.build))"
+        } else {
+            subject = "Problem report: \(header.first ?? "ScoreSort")"
+        }
+        let body = (crash == nil ? Self.emailIntro : Self.crashEmailIntro) + text(maxLength: Self.emailReportLength)
         return mailtoURL(to: problemReportAddress, subject: subject, body: body)
     }
 }

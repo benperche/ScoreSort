@@ -9,6 +9,7 @@
 //
 
 import SwiftUI
+import os
 @preconcurrency import PDFKit
 import UniformTypeIdentifiers
 import Combine
@@ -35,6 +36,19 @@ class AppState: ObservableObject {
     }
 
     /// Opens Report a Problem with this session's notes.
+    /// After a crash, offers its report as ScoreSort opens (#42). Not in tests, and not while
+    /// another sheet is up (it's offered next time instead: nothing is marked as seen).
+    @MainActor func offerCrashReportIfAny() {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              problemReport == nil, openChoice == nil else { return }
+        let defaults = UserDefaults.standard
+        let since = defaults.object(forKey: crashReportsCheckedKey) as? Date
+        defaults.set(Date(), forKey: crashReportsCheckedKey)
+        guard let found = crashReportToOffer(since: since, folders: crashReportFolders) else { return }
+        commandLog.notice("offering the report of a crash at \(found.report.date, privacy: .public), \(found.earlier, privacy: .public) earlier")
+        problemReport = .crash(found.report, earlier: found.earlier)
+    }
+
     @MainActor func showProblemReport() {
         problemReport = ProblemReport.current(tab: Self.areaName(forTab: selectedTab),
                                               paper: PaperSize.current.name,
@@ -557,6 +571,12 @@ struct ContentView: View {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         appState.showingWelcomeTour = true
                     }
+                }
+                // A crash last time: offer its report (#42), once the window has settled and
+                // any file opened from Finder has been taken. On the very first launch this
+                // only starts the clock.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                    appState.offerCrashReportIfAny()
                 }
             }
             // A saved file that couldn't be read, or a save that failed (SavedFileNoticeBanner.swift).

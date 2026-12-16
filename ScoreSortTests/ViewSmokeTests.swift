@@ -35,10 +35,14 @@ struct ViewSmokeTests {
         _ = host.fittingSize
     }
 
-    @Test("Report a Problem renders")
+    @Test("Report a Problem renders, and its crash form (#42)")
     func reportProblem() {
         render(ReportProblemView(report: ProblemReport.current(tab: "Combine PDFs", paper: "A4", entries: []),
                                  onClose: {}))
+        let crash = CrashReport(date: Date(), appVersion: "1.11.0", build: "16", osVersion: "macOS 27.2.1 (26B131)",
+                                model: "Mac14,2", exception: "EXC_BAD_ACCESS (SIGSEGV)", termination: nil, messages: [],
+                                binaryUUID: nil, stackTitle: "Thread 0", frames: ["0  ScoreSort  0x1"], isDebugBuild: false)
+        render(ReportProblemView(report: .crash(crash, earlier: 1), onClose: {}))
     }
 
     @Test("Combine tab renders")
