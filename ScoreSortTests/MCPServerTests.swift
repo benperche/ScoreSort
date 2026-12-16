@@ -144,6 +144,23 @@ struct MCPServerTests {
         #expect(answered >= "2025-06-18")
     }
 
+    @Test("2025-11-25 is answered in kind, and a 2026-07-28 client's probe fails at once so it falls back (#27)")
+    func protocolEras() throws {
+        let response = try #require(ScoreSortMCPServer.handle(
+            ["jsonrpc": "2.0", "id": 1, "method": "initialize",
+             "params": ["protocolVersion": "2025-11-25", "capabilities": [:], "clientInfo": ["name": "t", "version": "1"]]]))
+        #expect((response["result"] as? [String: Any])?["protocolVersion"] as? String == "2025-11-25")
+
+        // A modern client sends server/discover first; an ordinary JSON-RPC error (not a
+        // timeout, not silence) is what makes it fall back to initialize.
+        let probe = try #require(ScoreSortMCPServer.handle(
+            ["jsonrpc": "2.0", "id": 2, "method": "server/discover",
+             "params": ["_meta": ["io.modelcontextprotocol/protocolVersion": "2026-07-28"]]]))
+        let error = try #require(probe["error"] as? [String: Any])
+        #expect(error["code"] as? Int == -32601)
+        #expect(probe["id"] as? Int == 2)
+    }
+
     @Test("Tool arguments become the command line's arguments")
     func argumentsToArgv() throws {
         let tool = try #require(ScoreSortMCPServer.tools.first { $0.name == "scoresort_split" })

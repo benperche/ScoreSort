@@ -319,7 +319,15 @@ enum ScoreSortMCPServer {
     /// Newest first; a client asking for anything else is answered with the first. Tool
     /// annotations arrived in 2025-03-26 and a tool's top-level `title` in 2025-06-18;
     /// `tools/list` sends both whatever was negotiated (to 2024-11-05 they are extra fields).
-    static let supportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
+    /// 2025-11-25 changed nothing a tools-only server must do (#27).
+    ///
+    /// All of these are the `initialize` era. 2026-07-28 drops that handshake for a version on
+    /// every request and a `server/discover` method; ScoreSort doesn't speak it yet. Clients that
+    /// do (the Claude app among them) probe with `server/discover` first, and on an ordinary
+    /// error — "method not found", answered at once — fall back to `initialize`. Keep that
+    /// answer immediate: a probe that times out delays every start. See #27 for when 2026-07-28
+    /// becomes worth doing.
+    static let supportedVersions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
     static var instructions: String {
         """
@@ -353,6 +361,8 @@ enum ScoreSortMCPServer {
             let params = message["params"] as? [String: Any]
             let asked = params?["protocolVersion"] as? String
             let version = asked.flatMap { supportedVersions.contains($0) ? $0 : nil } ?? supportedVersions[0]
+            let client = (params?["clientInfo"] as? [String: Any])?["name"] as? String ?? "?"
+            commandLog.notice("initialize: \(client, privacy: .public) asked for \(asked ?? "none", privacy: .public), using \(version, privacy: .public)")
             return reply(["protocolVersion": version,
                           "capabilities": ["tools": ["listChanged": false]],
                           "serverInfo": ["name": "scoresort", "title": "ScoreSort", "version": ScoreSortCLI.appVersion],
@@ -373,6 +383,7 @@ enum ScoreSortMCPServer {
             return reply(["prompts": [Any]()])
         default:
             if method.hasPrefix("notifications/") { return nil }
+            commandLog.notice("method not found: \(method, privacy: .public)")
             return failure(-32601, "Method not found: \(method)")
         }
     }
