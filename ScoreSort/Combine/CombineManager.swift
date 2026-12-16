@@ -471,7 +471,8 @@ class CombineManager: ObservableObject {
 
         func addPages(from file: CombineFile, copyIndex: Int, totalCopies: Int) {
             if file.isBlankPage {
-                if let blank = createBlankPage(options.paper) { doc.insert(blank, at: idx); idx += 1 }
+                let before = idx > 0 ? doc.page(at: idx - 1) : nil
+                if let blank = createBlankPage(like: before, paper: options.paper) { doc.insert(blank, at: idx); idx += 1 }
                 return
             }
             let ext = file.url.pathExtension.lowercased()
@@ -496,7 +497,9 @@ class CombineManager: ObservableObject {
                 // Booklet output pads each part to a whole folded sheet, which subsumes
                 // padding to an even page count — so this only applies to single-page output.
                 if options.addBlankPages && options.layout != .booklet && src.pageCount % 2 == 1 {
-                    if let blank = createBlankPage(options.paper) { doc.insert(blank, at: idx); idx += 1 }
+                    if let blank = createBlankPage(like: doc.page(at: idx - 1), paper: options.paper) {
+                        doc.insert(blank, at: idx); idx += 1
+                    }
                 }
             }
         }
@@ -646,6 +649,7 @@ class CombineManager: ObservableObject {
         printPDFDocument(built.doc,
                          jobName: "ScoreSort \u{2014} Combined",
                          wantsTwoSided: options.wantsTwoSidedPrinting,
+                         turnsPagesToFit: options.layout != .booklet,
                          in: window,
                          onError: onError)
     }
@@ -656,9 +660,11 @@ class CombineManager: ObservableObject {
     }
 
 
-    /// A blank page has no source to follow, so it takes the default paper.
-    private func createBlankPage(_ paper: PaperSize) -> PDFPage? {
-        let pageRect = paper.pageBox
+    /// A blank page the size and way round of the page before it (`visualPageBox`, so a
+    /// page turned 90° counts as it's seen), so a landscape part's blank is landscape too
+    /// (#39). With no page before it, the default paper, portrait.
+    private func createBlankPage(like before: PDFPage?, paper: PaperSize) -> PDFPage? {
+        let pageRect = before.map { visualPageBox(for: $0) } ?? paper.pageBox
         let blankPage = PDFPage()
         blankPage.setBounds(pageRect, for: .mediaBox)
         return blankPage

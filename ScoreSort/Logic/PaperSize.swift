@@ -38,6 +38,12 @@ nonisolated enum PaperSize: String, CaseIterable, Identifiable, Sendable {
     /// The same paper turned landscape — what a half-size booklet prints on.
     var landscapeBox: CGRect { CGRect(x: 0, y: 0, width: pageSize.height, height: pageSize.width) }
 
+    /// This paper turned to suit something of `content`'s shape: landscape for anything wider
+    /// than it is tall (a landscape scan or photo), portrait otherwise (#39).
+    func pageSize(fitting content: CGSize) -> CGSize {
+        content.width > content.height ? landscapeBox.size : pageSize
+    }
+
     /// "A4", "Letter".
     var name: String {
         switch self {

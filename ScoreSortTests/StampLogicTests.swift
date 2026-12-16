@@ -839,16 +839,18 @@ struct ImagePagesTests {
         return url
     }
 
-    @Test("an image becomes a single A4 page")
+    @Test("an image becomes a single A4 page, turned to its shape (#39)")
     func imageBecomesA4Page() throws {
-        let url = try writePNG(width: 800, height: 600)
-        defer { try? FileManager.default.removeItem(at: url) }
+        for (width, height, pageWidth, pageHeight) in [(600, 800, 595.0, 842.0), (800, 600, 842.0, 595.0)] {
+            let url = try writePNG(width: width, height: height)
+            defer { try? FileManager.default.removeItem(at: url) }
 
-        let doc = try #require(pdfDocument(forFileAt: url))
-        #expect(doc.pageCount == 1)
-        let bounds = try #require(doc.page(at: 0)?.bounds(for: .mediaBox))
-        #expect(abs(bounds.width - 595) < 1)
-        #expect(abs(bounds.height - 842) < 1)
+            let doc = try #require(pdfDocument(forFileAt: url))
+            #expect(doc.pageCount == 1)
+            let bounds = try #require(doc.page(at: 0)?.bounds(for: .mediaBox))
+            #expect(abs(bounds.width - pageWidth) < 1)
+            #expect(abs(bounds.height - pageHeight) < 1)
+        }
     }
 
     @Test("image pages carry a pageRef, so previews and the flattener can draw them")

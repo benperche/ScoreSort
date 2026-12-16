@@ -30,8 +30,8 @@ private func writeImage(width: Int, height: Int, jpeg: Bool = false) throws -> U
     return url
 }
 
-/// The pixel sizes (and filters) of the images a page draws.
-private func embeddedImages(_ page: PDFPage) -> [(width: Int, height: Int, filter: String?)] {
+/// The pixel sizes (and filters) of the images a page draws. Shared with the landscape tests.
+func embeddedImages(_ page: PDFPage) -> [(width: Int, height: Int, filter: String?)] {
     guard let dict = page.pageRef?.dictionary else { return [] }
     var resources: CGPDFDictionaryRef?
     var xobjects: CGPDFDictionaryRef?

@@ -168,7 +168,7 @@ struct DefaultPaperPagesTests {
 
     @Test("A picture becomes a page of the paper; makeA4Page stays A4")
     func images() throws {
-        let url = try writePNG(width: 300, height: 200)
+        let url = try writePNG(width: 200, height: 300)
         let onLetter = pdfPages(fromImageAt: url, paper: .letter)
         #expect(onLetter.count == 1)
         #expect(near(try #require(onLetter.first).bounds(for: .mediaBox).size, letter))
@@ -203,8 +203,10 @@ struct DefaultPaperPagesTests {
         // 3 A4 pages, a blank (odd-length part), the picture, the Blank Page entry.
         #expect(doc.pageCount == 6)
         let sizes = (0..<doc.pageCount).compactMap { doc.page(at: $0)?.bounds(for: .mediaBox).size }
-        #expect(sizes[0...2].allSatisfy { near($0, PaperSize.a4.pageSize) })   // the PDF keeps A4
-        #expect(sizes[3...5].allSatisfy { near($0, letter) })
+        // The PDF keeps A4, and so does the blank backing its last page (#39: a blank takes
+        // the page before it).
+        #expect(sizes[0...3].allSatisfy { near($0, PaperSize.a4.pageSize) })
+        #expect(sizes[4...5].allSatisfy { near($0, letter) })
     }
 
     @Test("Combine: a booklet of Letter parts prints on Tabloid")

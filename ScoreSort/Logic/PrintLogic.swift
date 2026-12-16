@@ -20,9 +20,11 @@ private let duplexingSettingKey = "com_apple_print_PrintSettings_PMDuplexing"
 /// Opens the system print dialog for `doc`.
 ///
 /// The paper is turned to match the document's own pages — booklet sheets are landscape,
-/// and without this they land on portrait paper and get squashed into a corner. Auto-rotate
-/// stays off so PDFKit can't turn individual sheets and break the fold; the orientation is
-/// decided here instead.
+/// and without this they land on portrait paper and get squashed into a corner. With
+/// `turnsPagesToFit` (ordinary pages, not booklet sheets), a page the other way round from
+/// the paper is turned to fill it, as Preview does, rather than shrunk into a corner (#39).
+/// Booklet sheets and the two-sided test sheet leave it off so PDFKit can't turn individual
+/// sheets and break the fold.
 ///
 /// `wantsTwoSided` asks for duplex, but **only as a hint**: the print panel resets duplex from
 /// the printer's own preset as soon as it appears, so a requested value is overwritten
@@ -35,6 +37,7 @@ private let duplexingSettingKey = "com_apple_print_PrintSettings_PMDuplexing"
 func printPDFDocument(_ doc: PDFDocument,
                       jobName: String,
                       wantsTwoSided: Bool,
+                      turnsPagesToFit: Bool = false,
                       in window: NSWindow?,
                       onError: PDFAlertHandler) {
     guard doc.pageCount > 0 else {
@@ -48,7 +51,7 @@ func printPDFDocument(_ doc: PDFDocument,
         return
     }
 
-    guard let operation = printOperation(for: doc, info: info) else {
+    guard let operation = printOperation(for: doc, info: info, turnsPagesToFit: turnsPagesToFit) else {
         onError("Error", "Could not prepare the document for printing.", true)
         return
     }
@@ -84,8 +87,7 @@ func printSettings(for doc: PDFDocument,
 
     // Turn the paper to match the sheets. Setting `orientation` swaps the paper size with it,
     // so an A4 queue becomes 842 × 595 — exactly an A5 booklet's sheet.
-    let sheet = visualPageBox(for: doc.page(at: 0))
-    info.orientation = sheet.width > sheet.height ? .landscape : .portrait
+    info.orientation = paperOrientation(for: doc)
 
     // A hint only — see the note on printPDFDocument. Set through the printSettings dictionary
     // because no PM* setter is declared in the public SDK (PrintCore exposes only the opaque
@@ -99,11 +101,26 @@ func printSettings(for doc: PDFDocument,
     return info
 }
 
+/// The way round the paper goes for `doc`: the way most of its pages are (as seen, so a page
+/// turned 90° counts as turned), the first page breaking a tie. Booklet sheets are all one
+/// way, so for them this is simply theirs; for a mix of parts it used to be the first page's,
+/// so one portrait cover put a whole set of landscape parts on portrait paper (#39).
+func paperOrientation(for doc: PDFDocument) -> NSPrintInfo.PaperOrientation {
+    var landscape = 0, portrait = 0
+    for index in 0..<doc.pageCount {
+        let box = visualPageBox(for: doc.page(at: index))
+        if box.width > box.height { landscape += 1 } else { portrait += 1 }
+    }
+    if landscape != portrait { return landscape > portrait ? .landscape : .portrait }
+    let first = visualPageBox(for: doc.page(at: 0))
+    return first.width > first.height ? .landscape : .portrait
+}
+
 /// Down-scale only. An imposed sheet is exactly full-bleed A4/A3, but printers have an
 /// unprintable hardware margin, so demanding 1:1 would clip the outer edges of the music.
 /// Shrinking to fit is uniform, so the two halves stay symmetrical about the fold; scaling
 /// *up* is what would wreck the layout, and this mode never does that.
 /// (`.pageScaleDownToFit`, not `.downSampleToFit` — PDFKit keeps the kPDFPrintPageScale… spelling.)
-func printOperation(for doc: PDFDocument, info: NSPrintInfo) -> NSPrintOperation? {
-    doc.printOperation(for: info, scalingMode: .pageScaleDownToFit, autoRotate: false)
+func printOperation(for doc: PDFDocument, info: NSPrintInfo, turnsPagesToFit: Bool = false) -> NSPrintOperation? {
+    doc.printOperation(for: info, scalingMode: .pageScaleDownToFit, autoRotate: turnsPagesToFit)
 }

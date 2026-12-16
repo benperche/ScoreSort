@@ -4,7 +4,9 @@
 //
 //  Turning image files into PDF pages. Scanners and phones produce parts as JPEGs, PNGs and
 //  HEICs as often as PDFs, so the Combine and Stamp tabs both accept them and page them the
-//  same way: fitted onto the default paper (A4 or Letter, `PaperSize`), centred, on white.
+//  same way: fitted onto the default paper (A4 or Letter, `PaperSize`), centred, on white —
+//  turned landscape for a landscape picture, and the right way up for a photo whose camera
+//  recorded it sideways (#39).
 //
 //  No view state; unit-tested directly.
 //
@@ -21,7 +23,8 @@ let supportedImageExtensions: Set<String> = ["jpg", "jpeg", "png", "tif", "tiff"
 /// Everything that can become a page: PDFs plus the images above.
 let pageableFileExtensions: Set<String> = supportedImageExtensions.union(["pdf"])
 
-/// Renders one frame of an image as an A4 PDF page, scaled to fit on a white background.
+/// Renders one frame of an image as an A4 PDF page (landscape for a landscape image), scaled
+/// to fit on a white background.
 func makeA4Page(from cgImage: CGImage) -> PDFPage? {
     makePage(from: cgImage, paper: .a4)
 }
@@ -31,18 +34,20 @@ func makeA4Page(from cgImage: CGImage) -> PDFPage? {
 /// 48-megapixel photo doesn't make a huge PDF.
 let maximumImagePageResolution: CGFloat = 600
 
-/// One frame of an image as a page of `paper` (portrait), fitted and centred on white.
-/// An image has no page size of its own, so it takes the default paper.
+/// One frame of an image as a page of `paper`, fitted and centred on white. An image has no
+/// page size of its own, so it takes the default paper, turned to the image's shape: a
+/// landscape scan gets a landscape page rather than shrinking into the middle of a portrait
+/// one (#39). `cgImage` must already be the right way up (`pdfPages` sees to that).
 ///
 /// The image is placed into a real PDF page at its own resolution (#36). It used to be
 /// redrawn into a page-sized bitmap at one pixel per point, about 72 dpi, so scans and photos
 /// printed blurry. Drawing the `CGImage` into a PDF context keeps its pixels, and a JPEG is
 /// usually embedded as it is, so the file grows little.
 func makePage(from cgImage: CGImage, paper: PaperSize) -> PDFPage? {
-    let size = paper.pageSize
     let imgW = CGFloat(cgImage.width)
     let imgH = CGFloat(cgImage.height)
     guard imgW > 0, imgH > 0 else { return nil }
+    let size = paper.pageSize(fitting: CGSize(width: imgW, height: imgH))
 
     let scale = min(size.width / imgW, size.height / imgH)
     let drawRect = CGRect(x: (size.width - imgW * scale) / 2,
@@ -72,32 +77,56 @@ private nonisolated(unsafe) var imagePageDocumentKey: UInt8 = 0
 
 /// Every frame of an image file as PDF pages of `paper` — multi-page TIFFs and animated GIFs
 /// therefore come through as several pages. The app and the command line pass
-/// `PaperSize.current`. A frame with more detail than the page can use
-/// (`maximumImagePageResolution`) is scaled down first; anything else keeps every pixel.
+/// `PaperSize.current`. Each frame is turned the way its camera says it's shown, and one with
+/// more detail than the page can use (`maximumImagePageResolution`) is scaled down first;
+/// anything else keeps every pixel.
 func pdfPages(fromImageAt url: URL, paper: PaperSize = .a4) -> [PDFPage] {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return [] }
     var pages: [PDFPage] = []
     for index in 0..<CGImageSourceGetCount(source) {
         guard let full = CGImageSourceCreateImageAtIndex(source, index, nil) else { continue }
-        let image = imageCapped(full, source: source, index: index, paper: paper)
+        let image = imageForPage(full, source: source, index: index, paper: paper)
         guard let page = makePage(from: image, paper: paper) else { continue }
         pages.append(page)
     }
     return pages
 }
 
-/// `image`, or a scaled-down copy if it has more than `maximumImagePageResolution` pixels per
-/// inch once fitted onto `paper`.
-private func imageCapped(_ image: CGImage, source: CGImageSource, index: Int, paper: PaperSize) -> CGImage {
-    let w = CGFloat(image.width), h = CGFloat(image.height)
-    let fit = min(paper.pageSize.width / w, paper.pageSize.height / h)   // points per pixel
+/// How a frame's camera says it's to be shown: a phone stores a portrait photo as landscape
+/// pixels plus "turn this 90°" (EXIF orientation). `.up` when nothing says otherwise.
+func imageOrientation(source: CGImageSource, index: Int) -> CGImagePropertyOrientation {
+    let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+    let raw = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.uint32Value ?? 1
+    return CGImagePropertyOrientation(rawValue: raw) ?? .up
+}
+
+/// Whether `orientation` turns the picture a quarter turn, so its shown width is the stored
+/// height.
+func turnsQuarter(_ orientation: CGImagePropertyOrientation) -> Bool {
+    switch orientation {
+    case .left, .leftMirrored, .right, .rightMirrored: return true
+    default: return false
+    }
+}
+
+/// `image` as it should go on the page: turned the way its camera says it's shown, and scaled
+/// down if it has more than `maximumImagePageResolution` pixels per inch once fitted onto
+/// `paper` (turned to its shape). Untouched — every pixel, a JPEG kept as it is — when neither
+/// applies.
+private func imageForPage(_ image: CGImage, source: CGImageSource, index: Int, paper: PaperSize) -> CGImage {
+    let orientation = imageOrientation(source: source, index: index)
+    var w = CGFloat(image.width), h = CGFloat(image.height)
+    if turnsQuarter(orientation) { swap(&w, &h) }
+    let page = paper.pageSize(fitting: CGSize(width: w, height: h))
+    let fit = min(page.width / w, page.height / h)   // points per pixel
     let pixelsPerInch = 72 / fit
-    guard pixelsPerInch > maximumImagePageResolution else { return image }
-    let longest = max(w, h) * maximumImagePageResolution / pixelsPerInch
+    let tooDetailed = pixelsPerInch > maximumImagePageResolution
+    guard tooDetailed || orientation != .up else { return image }
+    let longest = tooDetailed ? max(w, h) * maximumImagePageResolution / pixelsPerInch : max(w, h)
     let options: [CFString: Any] = [
         kCGImageSourceCreateThumbnailFromImageAlways: true,
         kCGImageSourceThumbnailMaxPixelSize: Int(longest.rounded()),
-        kCGImageSourceCreateThumbnailWithTransform: false,   // as the full image: EXIF orientation not applied
+        kCGImageSourceCreateThumbnailWithTransform: true,   // turned the way the camera says
     ]
     return CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary) ?? image
 }
