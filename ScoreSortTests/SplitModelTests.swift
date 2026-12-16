@@ -412,6 +412,26 @@ struct SplitModelRebuildTests {
         #expect(model.sourceURL?.lastPathComponent == "Holst Suite.pdf")
     }
 
+    @Test("Swap with Next moves a skip with its page (#37)")
+    func swapMovesSkips() throws {
+        let (model, _) = try openedModel(pages: 4)
+        let original = pageObjects(model)
+        model.skipMode = .page
+        model.toggleSkipPage(1)                      // page 2 is skipped
+        model.currentPage = 1
+
+        model.swapCurrentPageWithNext()              // pages 2 and 3 change places
+        #expect(pageObjects(model)[2] === original[1])
+        #expect(model.skippedPages == [2])           // still the page that was skipped
+
+        model.swapCurrentPageWithNext()              // and back
+        #expect(model.skippedPages == [1])
+
+        model.toggleSkipPage(2)                      // both skipped: both stay skipped
+        model.swapCurrentPageWithNext()
+        #expect(model.skippedPages == [1, 2])
+    }
+
     @Test("Swap with Next does nothing on the last page")
     func swapOnLastPage() throws {
         let (model, _) = try openedModel(pages: 3)

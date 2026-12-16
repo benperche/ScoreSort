@@ -105,7 +105,7 @@ The model's private `[SplitSnapshot]` `undoStack`/`redoStack` (capped at 50; `ca
 `swapCurrentPageWithNext()`, `applyBookletOrder(pages:order:)` and `applyBookletOrderToAllMatchingFiles(order:n:)` are model operations. Each builds a new `PDFDocument` with pages moved and hands it to the private `replaceInPlace`, which sets `documentRebuilt`, clears the undo history and assigns it.
 - Split points, names and skips survive. Names are keyed by file index and the file sizes don't change, so they stay with their parts.
 - The booklet functions remap `skippedPages` through the permutation and set `lastBookletOrder`.
-- **A swap leaves skips where they were**: on the positions, not on the pages that moved.
+- `swapCurrentPageWithNext()` swaps the two positions' membership of `skippedPages` too, so a skip moves with its page (#37; it used to stay on the position, leaving the wrong page out).
 
 The view's `applyBookletOrder` wrapper shows the repeat-icon banner the first time. "Apply to All" reorders every file of that length in one rebuild.
 

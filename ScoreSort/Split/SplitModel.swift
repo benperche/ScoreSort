@@ -164,8 +164,10 @@ final class SplitModel: ObservableObject {
         return split
     }
 
-    /// Swaps the current page with the next one, keeping split points, names and skips.
-    /// The current page stays put, so the preview shows what just moved up a slot.
+    /// Swaps the current page with the next one, keeping split points and names. A skipped
+    /// page stays skipped as it moves, as in Fix Booklet Order (#37: the skip used to stay on
+    /// the position, so the wrong page was left out). The current page stays put, so the
+    /// preview shows what just moved up a slot.
     func swapCurrentPageWithNext() {
         guard let doc = document, currentPage < doc.pageCount - 1 else { return }
         let newDoc = PDFDocument()
@@ -177,6 +179,12 @@ final class SplitModel: ObservableObject {
             if let page = doc.page(at: srcIdx) {
                 newDoc.insert(page, at: newDoc.pageCount)
             }
+        }
+        let (here, next) = (currentPage, currentPage + 1)
+        let (hereSkipped, nextSkipped) = (skippedPages.contains(here), skippedPages.contains(next))
+        if hereSkipped != nextSkipped {
+            if nextSkipped { skippedPages.insert(here); skippedPages.remove(next) }
+            else           { skippedPages.insert(next); skippedPages.remove(here) }
         }
         replaceInPlace(with: newDoc)
     }

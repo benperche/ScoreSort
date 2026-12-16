@@ -23,7 +23,7 @@ Everything in Step 1 now goes through one new model, so check that the everyday 
 - [ ] **Ben** **Swap with Next** (S) and **Fix Booklet Order**: the splits and names stay put. Then open another two-page scan: the Split Double Pages offer still appears (the bug fixed in this release).
 - [ ] **Ben** A PDF with bookmarks: the bookmarks sheet still offers to split by them.
 - [ ] **Ben** Stamp menu on Split's output still stamps every part.
-- **Known bug, not fixed yet (#37):** a skipped page stays skipped by *position* after Swap with Next.
+- [ ] **Ben** **Swap with Next keeps skips (#37, fixed):** skip a page (Page mode), press S on it: the same page is still skipped in its new place, and the page that moved up isn't.
 
 ### Saving big scans (#34)
 - [ ] **Ben** Split a large scan (the 40 MB one): a progress bar shows each part, ScoreSort doesn't beachball, and the parts are right.
