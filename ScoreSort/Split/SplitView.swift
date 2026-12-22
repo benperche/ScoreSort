@@ -250,17 +250,19 @@ struct SplitView: View {
 
                     StampMenuButton(isEnabled: $stampEnabled, scope: $stampScope)
 
-                    // Both of these correct how a scan came in, and both are occasional, so
-                    // they share one pull-down instead of two permanent buttons.
+                    // These correct how a scan came in, and are occasional, so they share one
+                    // pull-down instead of permanent buttons.
                     Menu {
                         Button("Split Double Pages\u{2026}") { requestScanSplit() }
                         Button("Fix Booklet Order") { requestBookletFix() }
                             .disabled(!model.canFixBookletOrder)
+                        Button("Swap Page with Next (S)") { model.swapCurrentPageWithNext() }
+                            .disabled(!model.canSwapWithNext)
                     } label: {
                         Label("Fix Scan", systemImage: "wrench.and.screwdriver")
                     }
                     .fixedSize()
-                    .help("Cut two-page scans into single pages, or correct booklet scanning order")
+                    .help("Cut two-page scans into single pages, correct booklet scanning order, or swap two pages")
 
                     Button(action: { clearFile() }) {
                         Label("Clear File", systemImage: "xmark.circle.fill")
@@ -352,8 +354,7 @@ struct SplitView: View {
                                         model.toggleSkipFiles([fi])
                                     }
                                 },
-                                onSkipCurrentPage: { model.toggleSkipPage(model.currentPage) },
-                                onSwapWithNext: model.swapCurrentPageWithNext
+                                onSkipCurrentPage: { model.toggleSkipPage(model.currentPage) }
                             )
 
                             Divider()
@@ -385,62 +386,7 @@ struct SplitView: View {
                         
                         // Right: Stride controls + file preview
                         VStack(alignment: .leading, spacing: 12) {
-                            // ── Stride / pattern controls ─────────────────────
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Split Pattern")
-                                        .font(.headline)
-                                    Spacer()
-                                    // Lives here rather than the toolbar: it belongs with
-                                    // Apply to All, which also sets every split marker at once.
-                                    Button(action: model.clearAllSplits) {
-                                        Label("Clear All", systemImage: "trash")
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .disabled(model.splitMarkers.isEmpty)
-                                    .help("Remove every split marker and start the pattern again")
-                                }
-
-                                // The stride and the two ways to use it, together.
-                                HStack(spacing: 8) {
-                                    Text("Stride:")
-                                        .foregroundColor(.secondary)
-                                    Stepper(value: $model.stride, in: 1...20, label: {
-                                        Text("\(model.stride) \(model.stride == 1 ? "page" : "pages")")
-                                            .frame(minWidth: 55, alignment: .leading)
-                                    })
-                                    .help("Pages per file. Press 1–9 to set it from the keyboard")
-
-                                    Button("Apply to All") { model.applyStride() }
-                                        .buttonStyle(.bordered)
-                                        .help("Split the whole PDF by this stride, clearing any manual adjustments")
-                                        .lineLimit(1)
-
-                                    Button("Re-stride from Here (R)") { model.restrideFromCurrentPage() }
-                                        .buttonStyle(.bordered)
-                                        .disabled(model.currentPage == 0 || model.currentPage >= model.totalPages - 1)
-                                        .help("Apply this stride from the current page to the end, keeping all earlier splits intact")
-                                        .lineLimit(1)
-                                }
-
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text("**Stride** is the number of pages per output file. Press **1–9** to set it, then **Apply to All** to place split markers every N pages automatically.")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                    Text("Then navigate with ← → and press **Space** to fine-tune. Pressing Space in the *middle* of a file adds a split there. Pressing Space at the *start* of a file (highlighted in orange) removes that split and merges the file with the one above.")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                    Text("If the parts change length (e.g. a 3-page piccolo part in a 4-page set), go to where the next part *should* start, press its number of pages, then **R** to apply that stride from there to the end, keeping all earlier splits intact.")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
-                                }
-                            }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                RoundedRectangle(cornerRadius: 8)
-                                    .fill(Color(NSColor.controlBackgroundColor))
-                            )
+                            SplitPatternBox(model: model)
 
                             // ── Output files list ─────────────────────────────
                             let skippedCount = model.numberOfFiles - model.activeFileCount
@@ -596,13 +542,14 @@ struct SplitView: View {
         let document: PDFDocument?
         let fileSizes: [Int]
         let skippedPages: Set<Int>
-        let canUndo, canRedo, windowIsKey: Bool
+        let canUndo, canRedo, canSwap, windowIsKey: Bool
     }
 
     private var menuInputs: MenuInputs {
         MenuInputs(tab: appState.selectedTab, stage: splitStage, document: model.document,
                    fileSizes: model.fileSizes, skippedPages: model.skippedPages,
-                   canUndo: model.canUndo, canRedo: model.canRedo, windowIsKey: windowIsKey)
+                   canUndo: model.canUndo, canRedo: model.canRedo, canSwap: model.canSwapWithNext,
+                   windowIsKey: windowIsKey)
     }
 
     private func syncTabCommands() {
@@ -627,6 +574,7 @@ struct SplitView: View {
                 MenuAction(title: "Suggest Splits\u{2026}", isEnabled: loaded, perform: { requestSuggestedSplits() }),
                 MenuAction(title: "Split Double Pages\u{2026}", isEnabled: loaded, perform: { requestScanSplit() }),
                 MenuAction(title: "Fix Booklet Order", isEnabled: loaded && model.canFixBookletOrder, perform: { requestBookletFix() }),
+                MenuAction(title: "Swap Page with Next", isEnabled: model.canSwapWithNext, perform: { model.swapCurrentPageWithNext() }),
                 MenuAction(title: "Use Bookmarks\u{2026}", isEnabled: loaded && !model.documentBookmarks.isEmpty, perform: { offerBookmarksIfAny() }),
                 MenuAction(title: "Clear All Splits", isEnabled: loaded && !model.splitMarkers.isEmpty, perform: { model.clearAllSplits() }),
             ]
@@ -1346,6 +1294,65 @@ private struct BookletThumbnailCell: View {
     }
 }
 
+// MARK: - Split Pattern
+/// The stride and what can be done with it, on one line, over how it works.
+struct SplitPatternBox: View {
+    @ObservedObject var model: SplitModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Split Pattern")
+                .font(.headline)
+
+            HStack(spacing: 8) {
+                Text("Stride:")
+                    .foregroundColor(.secondary)
+                Stepper(value: $model.stride, in: 1...20, label: {
+                    Text("\(model.stride) \(model.stride == 1 ? "page" : "pages")")
+                        .frame(minWidth: 55, alignment: .leading)
+                })
+                .fixedSize()
+                .help("Pages per file. Press 1–9 to set it from the keyboard")
+
+                Button("Apply to All") { model.applyStride() }
+                    .help("Split the whole PDF by this stride, clearing any manual adjustments")
+
+                Button("From Here (R)") { model.restrideFromCurrentPage() }
+                    .disabled(model.currentPage == 0 || model.currentPage >= model.totalPages - 1)
+                    .help("Re-stride: apply this stride from the current page to the end, keeping all earlier splits intact")
+
+                Spacer(minLength: 0)
+
+                // Here rather than in the toolbar: it belongs with Apply to All, which also
+                // sets every split at once.
+                Button("Clear All") { model.clearAllSplits() }
+                    .disabled(model.splitMarkers.isEmpty)
+                    .help("Remove every split and start the pattern again")
+            }
+            .buttonStyle(.bordered)
+            .lineLimit(1)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("**Stride** is the number of pages per output file. Press **1–9** to set it, then **Apply to All** to place split markers every N pages automatically.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("Then navigate with ← → and press **Space** to fine-tune. Pressing Space in the *middle* of a file adds a split there. Pressing Space at the *start* of a file (highlighted in orange) removes that split and merges the file with the one above.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+                Text("If the parts change length (e.g. a 3-page piccolo part in a 4-page set), go to where the next part *should* start, press its number of pages, then **From Here** (**R**) to apply that stride from there to the end, keeping all earlier splits intact.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(NSColor.controlBackgroundColor))
+        )
+    }
+}
+
 // MARK: - Output Files List
 /// Step 1's list of the files the split will make. It scrolls to keep the file you're on in
 /// view as you move through the pages.
@@ -1434,7 +1441,6 @@ struct SplitControlsSection: View {
     let onToggleMarker: () -> Void
     let onSkipCurrentFile: () -> Void
     let onSkipCurrentPage: () -> Void
-    let onSwapWithNext: () -> Void
 
     /// Returns which file index the current page belongs to, and the size of that file.
     private var currentFileInfo: (fileIndex: Int, fileStart: Int, fileSize: Int)? {
@@ -1545,8 +1551,10 @@ struct SplitControlsSection: View {
             Divider()
                 .padding(.horizontal)
 
-            // ── Row 2: Split marker ───────────────────────────────────────
-            HStack(spacing: 8) {
+            // ── Row 2: Split marker (left) · skip toggle + Skip button (right) ──
+            // The toggle is a modifier for the skip button, so they travel together as one
+            // unit. Swap with Next (S) is in the Fix Scan menu: it's a page-order repair.
+            HStack(spacing: 12) {
                 Button(action: onToggleMarker) {
                     if splitMarkers.contains(currentPage) {
                         Label("Remove Split (Space)", systemImage: "xmark.circle")
@@ -1556,22 +1564,6 @@ struct SplitControlsSection: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(currentPage == 0)
-                .lineLimit(1)
-
-                Spacer()
-            }
-            .padding(.horizontal)
-
-            // ── Row 3: Swap (left) · skip toggle + Skip button grouped right ──
-            // The toggle is a modifier for the skip button, so they travel together
-            // as one right-aligned unit — no orphaned widget in the middle.
-            HStack(spacing: 12) {
-                Button(action: onSwapWithNext) {
-                    Label("Swap with Next (S)", systemImage: "arrow.up.arrow.down")
-                }
-                .buttonStyle(.bordered)
-                .disabled(currentPage >= totalPages - 1)
-                .help("Swap the current page with the one after it")
                 .lineLimit(1)
 
                 Spacer()

@@ -79,7 +79,7 @@ A **nil closure disables** its menu item, so a tab says "not available yet" by l
 |-----|----|----|----|--------------|
 | 0 Combine | Add Files… | Create PDF… | Clear Files | Move Up ⌘↑ · Move Down ⌘↓ · Collate · Add Blank Page · Remove Selected · Select All · Select None · Booklet Page Turns… ⌘T (enabled only in booklet output) · Show in Finder ⇧⌘F. Also supplies `openInPreview`, `print` and `togglePresets`. |
 | 1 Rename | Choose Files or Folder… | Rename Files | Clear Files / **Start Over** on the done screen | Don't Rename Selected · Rescan Folder ⌘R · Skip Folder · Show in Finder ⇧⌘F (done screen: Rescan Folder · Show in Finder) |
-| 2 Split | Choose PDF… | per stage: Continue to Naming / Save Split Files (none on Step 3 or the summary) | Clear File / **Start Over** on the summary | Split: Split Double Pages… · Fix Booklet Order · Use Bookmarks… · Clear All Splits; Naming: Back to Split; Prefix: Back to Naming. Always ends with Show in Finder ⇧⌘F. |
+| 2 Split | Choose PDF… | per stage: Continue to Naming / Save Split Files (none on Step 3 or the summary) | Clear File / **Start Over** on the summary | Split: Suggest Splits… · Split Double Pages… · Fix Booklet Order · Swap Page with Next · Use Bookmarks… · Clear All Splits; Naming: Back to Split; Prefix: Back to Naming. Always ends with Show in Finder ⇧⌘F. |
 | 3 Rotate | Choose PDF… | Save Rotated PDF | Clear File | Rotate Left · Rotate Right · Show in Finder ⇧⌘F |
 | 4 Stamp | Add Files… | Stamp Files… | Clear Files | New Stamp ⌘N · Duplicate Stamp ⌘D · Delete Stamp · Previous Page · Next Page · Show in Finder ⇧⌘F |
 

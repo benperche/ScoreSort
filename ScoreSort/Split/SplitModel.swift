@@ -170,7 +170,7 @@ final class SplitModel: ObservableObject {
     /// the position, so the wrong page was left out). The current page stays put, so the
     /// preview shows what just moved up a slot.
     func swapCurrentPageWithNext() {
-        guard let doc = document, currentPage < doc.pageCount - 1 else { return }
+        guard let doc = document, canSwapWithNext else { return }
         let newDoc = PDFDocument()
         for i in 0..<doc.pageCount {
             let srcIdx: Int
@@ -377,6 +377,9 @@ final class SplitModel: ObservableObject {
         splitOutputIsWorthSaving(activeFiles: activeFileCount, skippedPages: skippedPages.count,
                                  pagesRebuilt: documentRebuilt)
     }
+
+    /// Whether there's a page after the current one to swap it with.
+    var canSwapWithNext: Bool { currentPage < totalPages - 1 }
 
     /// True when the current file has a multiple of 4 pages (≥ 4), so a booklet reorder
     /// is meaningful.

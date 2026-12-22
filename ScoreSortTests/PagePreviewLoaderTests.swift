@@ -81,8 +81,10 @@ struct PagePreviewLoaderTests {
         model.applyStride()
         model.currentPage = 5
         #expect(model.likelyNextPages == [6, 4, 8, 7])
+        #expect(model.canSwapWithNext)
         model.currentPage = 11
         #expect(model.likelyNextPages == [10, 8])
+        #expect(!model.canSwapWithNext)
     }
 
     @Test("1 to 9 set the stride; nothing else does")
