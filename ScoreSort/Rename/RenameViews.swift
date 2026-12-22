@@ -1468,9 +1468,14 @@ struct BulkRenameView: View {
                                 page: loadedFiles[index].document.page(at: 0),
                                 subtitle: loadedFiles[index].url.lastPathComponent,
                                 baseFileName: baseFileName,
+                                // Only a real change, as in Split's Step 2 (leaving a field hands its
+                                // text back mid-update).
                                 suffix: Binding(
                                     get: { suffixes[index] ?? "" },
-                                    set: { suffixes[index] = $0.isEmpty ? nil : $0 }
+                                    set: { newValue in
+                                        let name = newValue.isEmpty ? nil : newValue
+                                        if suffixes[index] != name { suffixes[index] = name }
+                                    }
                                 ),
                                 fieldFocus: $focusedField,
                                 instrumentNames: instrumentNames,

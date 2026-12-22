@@ -380,9 +380,16 @@ struct SplitNamingStageView: View {
                                                                          skippedPages: skippedPages)),
                                 subtitle: subtitle(for: fileIndex),
                                 baseFileName: baseFileName,
+                                // Writes only a real change. Leaving a field (Tab, a click) hands its
+                                // text back during SwiftUI's focus update; writing even the same
+                                // name then republishes the model mid-update ("Publishing changes
+                                // from within view updates is not allowed").
                                 suffix: Binding(
                                     get: { customFileNames[fileIndex] ?? "" },
-                                    set: { customFileNames[fileIndex] = $0.isEmpty ? nil : $0 }
+                                    set: { newValue in
+                                        let name = newValue.isEmpty ? nil : newValue
+                                        if customFileNames[fileIndex] != name { customFileNames[fileIndex] = name }
+                                    }
                                 ),
                                 fieldFocus: $focusedField,
                                 instrumentNames: instrumentNames,

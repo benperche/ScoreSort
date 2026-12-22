@@ -154,9 +154,16 @@ struct CombinerPreferencesView: View {
                     HStack {
                         Text("Name:")
                             .fontWeight(.medium)
+                        // Saves only a real change: leaving the field hands its text back
+                        // during SwiftUI's focus update, and saving then would publish the
+                        // store mid-update (and rewrite the presets file for nothing).
                         TextField("Preset name", text: Binding(
                             get: { editingPreset?.name ?? "" },
-                            set: { editingPreset?.name = $0; saveEditing() }
+                            set: { newValue in
+                                guard editingPreset?.name != newValue else { return }
+                                editingPreset?.name = newValue
+                                saveEditing()
+                            }
                         ))
                         .textFieldStyle(.roundedBorder)
                     }
@@ -166,7 +173,11 @@ struct CombinerPreferencesView: View {
 
                     PresetStampPicker(stampId: Binding(
                         get: { editingPreset?.stampId },
-                        set: { editingPreset?.stampId = $0; saveEditing() }
+                        set: { newValue in
+                            guard editingPreset?.stampId != newValue else { return }
+                            editingPreset?.stampId = newValue
+                            saveEditing()
+                        }
                     ))
                     .padding(.horizontal, 12)
                     .padding(.bottom, 12)
