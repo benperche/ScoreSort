@@ -1,6 +1,6 @@
 # Shared scaffolding: app, menus, shared infrastructure
 
-The app itself is `ScoreSort/ScoreSortApp.swift` (the scene, `ContentView`, `AppState`, the menu commands, Sparkle, the AppDelegate). Shared views and helpers are in `ScoreSort/Shared/` (`SupportingTypes.swift` — alerts, `PDFAlertHandler`, `Unchecked` — `PDFManager.swift`, `PDFPageView.swift`, `DropZoneView.swift`, `WelcomeTour.swift`, `ShortcutsHelpView.swift`) and the Settings panes in `ScoreSort/Settings/` (`AppPreferencesView.swift`, `CombinerPreferences.swift`, `RenamerPreferences.swift`). Before #16 all of it was one file, `ScanReorienterApp_complete.swift`. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
+The app itself is `ScoreSort/ScoreSortApp.swift` (the scene, `ContentView`, `AppState`, the menu commands, Sparkle, the AppDelegate). Shared views and helpers are in `ScoreSort/Shared/` (`SupportingTypes.swift` — alerts, `PDFAlertHandler`, `Unchecked` — `PDFManager.swift`, `PDFPageView.swift`, `DropZoneView.swift`, `WelcomeTour.swift`, `ShortcutsHelpView.swift`, `WindowKeyObserver.swift`) and the Settings panes in `ScoreSort/Settings/` (`AppPreferencesView.swift`, `CombinerPreferences.swift`, `RenamerPreferences.swift`). Before #16 all of it was one file, `ScanReorienterApp_complete.swift`. Gotchas that concern this area: [gotchas.md § Menus and keyboard](gotchas.md#menus-and-keyboard) and [§ SwiftUI and AppKit](gotchas.md#swiftui-and-appkit).
 
 ## App structure
 
@@ -57,6 +57,7 @@ Standard **File / Edit / View** plus one adaptive **Actions** menu and a **Forma
 | Struct | Menu | Contents |
 |--------|------|----------|
 | `FileCommands` | File | `Open…` (⌘O, replaces `.newItem`) · `Save` (⌘S) · `Open in Preview` (⇧⌘P) · `Clear` (⌘⌫), all replacing `.saveItem` · `Close` (⌘W, added by hand: SwiftUI gave this `WindowGroup` no Close item) · `Print…` (⌘P, replaces `.printItem`). Titles and enablement come from the active tab's slice. |
+| `UndoCommands` | Edit | Replaces `.undoRedo` **only while `slice.undo` is set** (Split's Step 1, [split.md](split.md)); otherwise macOS's own Undo and Redo, which text fields and Combine's `UndoManager` use. |
 | `ViewCommands` | View | Tab switching: Combine PDFs ⌘1 / Rename Files ⌘2 / Split PDF ⌘3 / Rotate Pages ⌘4 / Stamp ⌘5, plus `Show/Hide Presets` (⌥⌘P, disabled unless the active tab supplies `togglePresets`). Debug builds add "Set Window to 1280 × 800 (screenshots)". |
 | `TabActionsCommands` | Actions | `ForEach` over the active tab's `slice.tabActions`. The title is fixed: SwiftUI can't reliably retitle a `CommandMenu`, so only the contents swap per tab. |
 | `FormatCommands` | Format | `Bold` (⌘B) and `Italic` (⌘I), driven by `AppState.stampFormatter`; disabled unless a stamp text editor is on screen (`formatter.isAvailable`). |
@@ -67,7 +68,7 @@ Standard **File / Edit / View** plus one adaptive **Actions** menu and a **Forma
 ### The `TabCommands` / `TabSlice` / `MenuAction` bridge
 
 - `MenuAction` — one Actions-menu row: `title`, optional `key` (**a modifier shortcut only, never a bare or standard-editing key**), `modifiers` (default `.command`), `isEnabled`, `perform`.
-- `TabSlice` — the active tab's contextual verbs: `openTitle`/`open` (⌘O), `primaryTitle`/`primarySave` (⌘S), `openInPreview` (⇧⌘P), `print` (⌘P), `clearTitle`/`clear` (⌘⌫), `togglePresets` (⌥⌘P), `tabActions`.
+- `TabSlice` — the active tab's contextual verbs: `openTitle`/`open` (⌘O), `primaryTitle`/`primarySave` (⌘S), `openInPreview` (⇧⌘P), `print` (⌘P), `clearTitle`/`clear` (⌘⌫), `togglePresets` (⌥⌘P), `tabActions`, and `undo` (`TabUndo`: a tab's own history for Edit ▸ Undo / Redo; nil leaves macOS's items).
 - `TabCommands` — `ObservableObject` with one `@Published var slice`. `AppState.tabCommands` holds the single instance; the command structs observe it.
 
 A **nil closure disables** its menu item, so a tab says "not available yet" by leaving the closure nil.

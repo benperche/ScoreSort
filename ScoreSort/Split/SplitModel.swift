@@ -81,8 +81,9 @@ final class SplitModel: ObservableObject {
     @Published private(set) var documentRebuilt = false
 
     /// Undo/redo stacks for Step-1 split edits (markers, skips, stride), capped at 50.
-    private var undoStack: [SplitSnapshot] = []
-    private var redoStack: [SplitSnapshot] = []
+    /// Published so Edit ▸ Undo / Redo grey out and come back with them.
+    @Published private var undoStack: [SplitSnapshot] = []
+    @Published private var redoStack: [SplitSnapshot] = []
     private static let undoLimit = 50
 
     init(pdfManager: PDFManager = PDFManager()) {
@@ -389,6 +390,12 @@ final class SplitModel: ObservableObject {
 
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
+
+    /// This history as the Edit menu's Undo and Redo.
+    var undoCommands: TabUndo {
+        TabUndo(undo: canUndo ? { [weak self] in self?.undo() } : nil,
+                redo: canRedo ? { [weak self] in self?.redo() } : nil)
+    }
 
     private func currentSnapshot() -> SplitSnapshot {
         SplitSnapshot(fileSizes: fileSizes, skippedPages: skippedPages, customFileNames: customFileNames)

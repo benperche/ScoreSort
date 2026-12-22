@@ -360,6 +360,24 @@ struct SplitModelUndoTests {
         #expect(!model.canRedo)
     }
 
+    @Test("Edit ▸ Undo and Redo are on only when there's something to undo or redo")
+    func undoMenuCommands() throws {
+        let (model, _) = try openedModel(pages: 6)
+        #expect(model.undoCommands.undo == nil && model.undoCommands.redo == nil)
+
+        model.toggleSplitAt(page: 2)
+        #expect(model.undoCommands.redo == nil)
+        let undo = try #require(model.undoCommands.undo)
+        undo()
+        #expect(model.fileSizes == [6])
+        #expect(model.undoCommands.undo == nil)
+
+        let redo = try #require(model.undoCommands.redo)
+        redo()
+        #expect(model.fileSizes == [2, 4])
+        #expect(model.undoCommands.redo == nil)
+    }
+
     @Test("Undo keeps the last 50 edits")
     func undoLimit() throws {
         let (model, _) = try openedModel(pages: 4)

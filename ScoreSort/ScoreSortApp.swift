@@ -154,8 +154,8 @@ struct MenuAction: Identifiable {
 
 /// The active tab's contextual menu commands. Closures are nil when unavailable
 /// (the corresponding menu item is then disabled). Editing-ish verbs (Select All,
-/// Undo, Delete/Skip) live in `tabActions` rather than the Edit menu, so the system
-/// Edit menu (text Undo/Cut/Copy/Paste/Select All) is left untouched.
+/// Delete/Skip) live in `tabActions` rather than the Edit menu, so the system Edit menu
+/// (text Undo/Cut/Copy/Paste/Select All) is left untouched, except for `undo`.
 struct TabSlice {
     var openTitle: String = "Open\u{2026}"        // File ▸ ⌘O
     var open: (() -> Void)? = nil
@@ -167,6 +167,15 @@ struct TabSlice {
     var clear: (() -> Void)? = nil                // File ▸ ⌘⌫
     var togglePresets: (() -> Void)? = nil        // View ▸ ⌥⌘P (Combine)
     var tabActions: [MenuAction] = []             // the adaptive "Actions" menu
+    /// Edit ▸ Undo / Redo for a tab with its own undo history (Split's Step 1). Nil leaves
+    /// macOS's own items, which text fields and Combine's `UndoManager` use.
+    var undo: TabUndo? = nil
+}
+
+/// A tab's own undo history for the Edit menu. A nil closure greys its item out.
+struct TabUndo {
+    var undo: (() -> Void)?
+    var redo: (() -> Void)?
 }
 
 final class TabCommands: ObservableObject {
@@ -251,6 +260,27 @@ struct FileCommands: Commands {
             Button("Print\u{2026}") { commands.slice.print?() }
                 .keyboardShortcut("p", modifiers: .command)
                 .disabled(commands.slice.print == nil)
+        }
+    }
+}
+
+// MARK: - Undo Commands (Edit ▸ Undo / Redo for a tab with its own history)
+/// Replaces macOS's Undo and Redo only while a tab supplies its own. A menu shortcut takes
+/// ⌘Z from text fields even when its item is greyed out, so a tab must supply `undo` only
+/// while its own window has the keyboard (`WindowKeyObserver`) and no field is on screen.
+struct UndoCommands: Commands {
+    @ObservedObject var commands: TabCommands
+
+    var body: some Commands {
+        if let history = commands.slice.undo {
+            CommandGroup(replacing: .undoRedo) {
+                Button("Undo") { history.undo?() }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(history.undo == nil)
+                Button("Redo") { history.redo?() }
+                    .keyboardShortcut("z", modifiers: [.command, .shift])
+                    .disabled(history.redo == nil)
+            }
         }
     }
 }
@@ -440,6 +470,7 @@ struct ScoreSortApp: App {
                     .disabled(!updaterViewModel.canCheckForUpdates)
             }
             FileCommands(appState: appState, commands: appState.tabCommands)
+            UndoCommands(commands: appState.tabCommands)
             ViewCommands(appState: appState)
             TabActionsCommands(commands: appState.tabCommands)
             FormatCommands(formatter: appState.stampFormatter)

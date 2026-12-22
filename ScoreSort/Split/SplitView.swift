@@ -45,6 +45,8 @@ struct SplitView: View {
     @State private var prefixRoundID: Int = 0
     @State private var summaryNames: [String] = []
     @State private var pendingFolderURL: URL? = nil
+    /// Whether the main window has the keyboard: not a sheet over it, Settings or another app.
+    @State private var windowIsKey = false
     /// Retained reference to the local NSEvent monitor that handles the delete key.
     @State private var splitViewKeyMonitor: Any?
     /// Non-nil when the "this PDF has bookmarks" sheet should be presented.
@@ -146,11 +148,8 @@ struct SplitView: View {
         .onAppear { takePendingOpen() }
         .onChange(of: appState.pendingOpen?.id) { takePendingOpen() }
         .onAppear { DispatchQueue.main.async { syncTabCommands() } }
-        .onChange(of: appState.selectedTab)     { DispatchQueue.main.async { syncTabCommands() } }
-        .onChange(of: splitStage)               { DispatchQueue.main.async { syncTabCommands() } }
-        .onChange(of: model.fileSizes)                { DispatchQueue.main.async { syncTabCommands() } }
-        .onChange(of: model.skippedPages)             { DispatchQueue.main.async { syncTabCommands() } }
-        .onChange(of: model.document)   { DispatchQueue.main.async { syncTabCommands() } }
+        .onChange(of: menuInputs) { DispatchQueue.main.async { syncTabCommands() } }
+        .background(WindowKeyObserver { windowIsKey = $0 })
         .sheet(item: $saveProgress) { progress in
             SplitSaveProgressView(progress: progress)
         }
@@ -574,8 +573,8 @@ struct SplitView: View {
                 if NSApp.keyWindow?.isSheet == true { return event }
                 // Don't steal keys from text fields (stride stepper, name fields, etc.)
                 let inTextField = NSApp.keyWindow?.firstResponder is NSTextView
-                // ⌘Z / ⌘⇧Z — undo/redo Step-1 split edits. Caught here (not via a menu
-                // command) so it works without an Edit-menu UndoManager and never bonks.
+                // ⌘Z / ⌘⇧Z — undo/redo Step-1 split edits. Edit ▸ Undo / Redo do the same
+                // (`slice.undo`), but a key caught here never bonks with nothing to undo.
                 if !inTextField, event.keyCode == 6, event.modifierFlags.contains(.command) {
                     DispatchQueue.main.async {
                         if event.modifierFlags.contains(.shift) { self.model.redo() } else { self.model.undo() }
@@ -615,6 +614,22 @@ struct SplitView: View {
         if let url = urls.first { openFile(url) }
     }
 
+    /// Everything the menus depend on; a change to any of it runs `syncTabCommands()`.
+    private struct MenuInputs: Equatable {
+        let tab: Int
+        let stage: SplitStage
+        let document: PDFDocument?
+        let fileSizes: [Int]
+        let skippedPages: Set<Int>
+        let canUndo, canRedo, windowIsKey: Bool
+    }
+
+    private var menuInputs: MenuInputs {
+        MenuInputs(tab: appState.selectedTab, stage: splitStage, document: model.document,
+                   fileSizes: model.fileSizes, skippedPages: model.skippedPages,
+                   canUndo: model.canUndo, canRedo: model.canRedo, windowIsKey: windowIsKey)
+    }
+
     private func syncTabCommands() {
         guard appState.selectedTab == 2 else { return }
         let loaded = model.document != nil
@@ -626,6 +641,8 @@ struct SplitView: View {
 
         switch splitStage {
         case .split:
+            // Not while a sheet or Settings has the keyboard: ⌘Z there belongs to its fields.
+            if windowIsKey { slice.undo = model.undoCommands }
             let canProceed = loaded && model.canContinueToNaming
             slice.primaryTitle = "Continue to Naming"
             slice.primarySave  = canProceed ? { splitStage = .naming } : nil

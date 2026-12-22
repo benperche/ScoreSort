@@ -89,7 +89,9 @@ Reading the pages also fills the cache Step 2's previews use.
 
 An `NSEvent` local monitor (installed in `onAppear`, removed in `onDisappear`, gated on the tab and skipped when an `NSTextView` is first responder) handles:
 - **⌫ / ⌦** → `model.toggleSkipForDeleteKey()`: `.page` skips or un-skips the current page; `.file` the selected files, or the current one.
-- **⌘Z / ⇧⌘Z** (keyCode 6) → undo/redo, without an Edit-menu `UndoManager`, so it never bonks.
+- **⌘Z / ⇧⌘Z** (keyCode 6) → undo/redo; caught here, it never bonks with nothing to undo.
+
+**Edit ▸ Undo / Redo** use the same history: on Step 1, while the main window has the keyboard (`windowIsKey`, from `WindowKeyObserver`), `syncTabCommands()` sets `slice.undo = model.undoCommands` and `UndoCommands` swaps the menu items. On the other steps, and under a sheet or Settings, the items are macOS's own (text undo). It isn't the window's `UndoManager` because Combine's edits are on that one stack: interleaved, an undo in Split could change the Combine list unseen.
 
 ### Undo
 
