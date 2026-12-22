@@ -153,8 +153,8 @@ func scoreOrderFileNames(forOrderedItems items: [PrefixItem], separator: String)
 
 
 /// Score-order numbers for an ordered item list, mirroring the Score Order Sorter
-/// (`scanFolder`): the score → 0, manually-numbered items keep their number (reserved),
-/// everything else auto-numbers from 1 up, skipping reserved numbers. `00` is therefore
+/// (`scanFolder`): manually-numbered items keep their number (reserved), the score too if it
+/// was given one, otherwise the score → 0; everything else auto-numbers from 1 up, skipping reserved numbers. `00` is therefore
 /// always reserved for the score even when no score is present. Returns `item.id → number`;
 /// skipped items are omitted.
 func scoreOrderNumbers(forOrderedItems items: [PrefixItem]) -> [Int: Int] {
@@ -163,10 +163,10 @@ func scoreOrderNumbers(forOrderedItems items: [PrefixItem]) -> [Int: Int] {
     var result: [Int: Int] = [:]
     var next = 1
     for item in active {
-        if item.isScore {
-            result[item.id] = 0
-        } else if let manual = item.manualNumber {
+        if let manual = item.manualNumber {
             result[item.id] = manual
+        } else if item.isScore {
+            result[item.id] = 0
         } else {
             while reserved.contains(next) { next += 1 }
             result[item.id] = next

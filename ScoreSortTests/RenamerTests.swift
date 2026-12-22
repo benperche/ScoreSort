@@ -279,6 +279,20 @@ struct ScoreOrderNumberingTests {
         #expect(n[1] == 2)
     }
 
+    @Test("a number typed for the score or conductor beats its 00")
+    func manualNumberOnTheScore() {
+        let n = scoreOrderNumbers(forOrderedItems: [item(0, score: true, manual: 1), item(1), item(2)])
+        #expect(n == [0: 1, 1: 2, 2: 3])
+        #expect(scoreOrderNumbers(forOrderedItems: [item(0, score: true, manual: 0), item(1)]) == [0: 0, 1: 1])
+
+        // The Score Order Sorter does the same.
+        let folder = temporaryFolder("conductor")
+        let files = ["Suite - Conductor.pdf", "Suite - Flute.pdf"].map { folder.appendingPathComponent($0) }
+        let plan = planScoreOrderRename(files: files, order: InstrumentOrders.defaultOrders["band"]!, separator: " - ",
+                                        manualOverrides: ["Suite - Conductor.pdf": 1])
+        #expect(Set(plan.map(\.newName)) == ["01 - Suite - Conductor.pdf", "02 - Suite - Flute.pdf"])
+    }
+
     @Test func manualNumberReservedWithReflow() {
         let n = scoreOrderNumbers(forOrderedItems: [item(0), item(1, manual: 1), item(2)])
         #expect(n[1] == 1)   // forced
