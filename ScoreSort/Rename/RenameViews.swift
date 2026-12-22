@@ -492,7 +492,8 @@ struct ScoreOrderSortView: View {
                                 // list must not drop files from the list behind it.
                                 if NSApp.keyWindow?.isSheet == true { return event }
                                 // keyCode 51 = Delete/Backspace
-                                if event.keyCode == 51, !selectedIDs.isEmpty {
+                                // (not ⌘⌫, which is File ▸ Clear: this monitor runs before the menu)
+                                if event.keyCode == 51, !event.modifierFlags.contains(.command), !selectedIDs.isEmpty {
                                     excludeSelected()
                                     return nil   // consume the event
                                 }

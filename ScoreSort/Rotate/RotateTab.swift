@@ -39,7 +39,7 @@ struct RotateView: View {
                     Button(action: { pdfManager.clearPDF() }) {
                         Label("Clear File", systemImage: "xmark.circle.fill")
                     }
-                    .help("Remove the current file and start over")
+                    .help("Remove the current file and start over (⌘⌫)")
                 }
             }
             .padding()

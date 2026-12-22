@@ -286,7 +286,7 @@ struct CombineView: View {
                     Button(action: { combineManager.clearAll(undoManager: undoManager) }) {
                         Label("Clear Files", systemImage: "xmark.circle.fill")
                     }
-                    .help("Remove all files and start over")
+                    .help("Remove all files and start over (⌘⌫)")
                 }
             }
             .padding()
@@ -1116,6 +1116,8 @@ struct CombineView: View {
             guard appState.selectedTab == 0 else { return event }
             guard !menuState.isPanelOpen else { return event }
             guard event.keyCode == 51 || event.keyCode == 117 else { return event }
+            // ⌘⌫ is File ▸ Clear Files: let it through to the menu (this monitor runs first).
+            if event.modifierFlags.contains(.command) { return event }
             // Never steal the key from text editing, or from a sheet on top of us
             // (New Preset, stamp designer) where ⌫ must not touch the file list.
             if NSApp.keyWindow?.firstResponder is NSTextView { return event }

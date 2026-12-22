@@ -264,7 +264,7 @@ struct SplitView: View {
                     Button(action: { clearFile() }) {
                         Label("Clear File", systemImage: "xmark.circle.fill")
                     }
-                    .help("Remove the current file and start over")
+                    .help("Remove the current file and start over (⌘⌫)")
                 }
             }
             .padding()
@@ -583,6 +583,9 @@ struct SplitView: View {
                     return nil
                 }
                 guard event.keyCode == 51 || event.keyCode == 117 else { return event }
+                // ⌘⌫ is File ▸ Clear File: let it through to the menu. This monitor runs
+                // before menu shortcuts, so without this it skipped a page instead.
+                if event.modifierFlags.contains(.command) { return event }
                 if inTextField { return event }
                 DispatchQueue.main.async { self.model.toggleSkipForDeleteKey() }
                 return nil  // consume — prevents the system bonk

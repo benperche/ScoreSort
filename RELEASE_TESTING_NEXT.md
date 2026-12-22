@@ -18,7 +18,7 @@ Everything in Step 1 now goes through one new model, so check that the everyday 
 ### Everyday flow
 - [x] **Ben** Open a printed multi-part PDF. Split it with the keyboard (arrows, `,` `.`, Space, S), skip a page, undo/redo (⌘Z / ⇧⌘Z), then go through Step 2 → Step 3 → save.
 - [x] **Ben** Open a second file over the first: everything resets (splits, skips, names).
-- [ ] **Ben** Clear (⌘⌫, File ▸ Clear, or the Clear File button) and drop a new file in. (⌘W closes the window, as in any Mac app.)
+- [ ] **Ben** Clear (⌘⌫, File ▸ Clear, or the Clear File button) and drop a new file in. (⌘W closes the window, as in any Mac app.) ⌘⌫ must clear, not skip the page; plain ⌫ still skips. Same in Combine (⌘⌫ clears the list, ⌫ removes the selected files) and Rename.
 - [ ] **Ben** An A3 two-up scan: the Split Double Pages offer appears. Apply it, then split and save.
 - [ ] **Ben** **Swap with Next** (S) and **Fix Booklet Order**: the splits and names stay put. Then open another two-page scan: the Split Double Pages offer still appears (the bug fixed in this release).
 - [ ] **Ben** A PDF with bookmarks: the bookmarks sheet still offers to split by them.

@@ -98,7 +98,7 @@ struct StampView: View {
                     Button(action: { items = [] }) {
                         Label("Clear Files", systemImage: "xmark.circle.fill")
                     }
-                    .help("Remove all files and start over")
+                    .help("Remove all files and start over (⌘⌫)")
                 }
             }
             .padding()

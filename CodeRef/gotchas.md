@@ -61,7 +61,7 @@ Things that look wrong, or look like they could be simpler, but are the way they
 ## Menus and keyboard
 
 - **Menus bind only non-editing modifier shortcuts.** SwiftUI `CommandMenu` shortcuts intercept keys globally **even when the item is `.disabled()`** — a menu ⌘A broke ⌘A in the save panel's text field. So ⌘A, ⌘Z, ⌫ and all bare keys (Space, S, R, `,` `.`, arrows) stay in each tab's `onKeyPress` or `NSEvent` handler with text-field guards, and are listed in `ShortcutsHelpView`. → [shared.md](shared.md#menu-bar)
-- **Delete/backspace uses `NSEvent.addLocalMonitorForEvents(matching: .keyDown)`**: SwiftUI's `onKeyPress` doesn't reliably catch it on macOS. Return the event (don't consume it) when an `NSTextView` is first responder or a sheet is key.
+- **Delete/backspace uses `NSEvent.addLocalMonitorForEvents(matching: .keyDown)`**: SwiftUI's `onKeyPress` doesn't reliably catch it on macOS. Return the event (don't consume it) when an `NSTextView` is first responder or a sheet is key, **or when ⌘ is held**: a local monitor runs *before* menu shortcuts, so a monitor matching key code 51 without checking modifiers swallows ⌘⌫ (File ▸ Clear). Split, Combine and Rename all did, so ⌘⌫ skipped a page or removed a file instead of clearing.
 - **Every key handler and monitor checks `appState.selectedTab`**: `TabView` keeps hidden tabs mounted, and the monitors are app-global. Only the active tab writes the menu slice, for the same reason.
 - **The Actions menu's title is fixed**: SwiftUI can't reliably retitle a `CommandMenu`; only its contents swap.
 - **A pull-down `Menu` is focusable by default** and can take the focus ring (and the arrow keys) from a page navigator — `StampMenuButton` is `.focusable(false)`.

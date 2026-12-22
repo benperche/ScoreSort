@@ -301,7 +301,7 @@ struct SplitNamingStageView: View {
                 Button(action: onClear) {
                     Label("Clear File", systemImage: "xmark.circle.fill")
                 }
-                .help("Remove the current file and start over")
+                .help("Remove the current file and start over (⌘⌫)")
             }
             .padding()
             .background(Color(NSColor.windowBackgroundColor))
