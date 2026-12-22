@@ -38,6 +38,9 @@ nonisolated struct RecognizedLine: Equatable, Sendable {
     /// left, y from the **top**.
     let box: CGRect
     let confidence: Float
+    /// Vision read it as if the page were the other way up, so the text is nonsense ("Tuba"
+    /// comes back as "eqUL").
+    var isUpsideDown = false
 }
 
 /// How carefully Vision reads. `.fast` finds *where* text is as well as `.accurate` does but
@@ -60,6 +63,19 @@ nonisolated let partNameReadFraction: CGFloat = 0.4
 nonisolated func recognizePageText(_ source: ScanRenderSource, mode: PartReadMode = .accurate,
                                    fraction: CGFloat = partNameReadFraction,
                                    width: Int = 1600) -> [RecognizedLine]? {
+    guard let lines = recognizeTop(source, mode: mode, fraction: fraction, width: width) else { return nil }
+    let upright = lines.filter { !$0.isUpsideDown }
+    // The staves can make Vision read a page's lines upside down, the part's name among them.
+    // Reading only the top, larger, puts most of them right: fill the gaps from that.
+    guard mode == .accurate, upright.count < lines.count,
+          let again = recognizeTop(source, mode: mode, fraction: min(fraction, partNameTopFraction), width: width * 3 / 2)
+    else { return upright }
+    return addingLines(again, to: upright)
+}
+
+/// One reading of the top `fraction` of a page, upside-down lines included.
+private nonisolated func recognizeTop(_ source: ScanRenderSource, mode: PartReadMode,
+                                      fraction: CGFloat, width: Int) -> [RecognizedLine]? {
     guard let page = renderScan(source, width: width), page.height > 0 else { return nil }
     let keep = max(1, Int((CGFloat(page.height) * min(max(fraction, 0.05), 1)).rounded()))
     guard let top = page.cropping(to: CGRect(x: 0, y: 0, width: page.width, height: keep)),
@@ -70,7 +86,19 @@ nonisolated func recognizePageText(_ source: ScanRenderSource, mode: PartReadMod
         RecognizedLine(text: line.text,
                        box: CGRect(x: line.box.minX, y: line.box.minY * share,
                                    width: line.box.width, height: line.box.height * share),
-                       confidence: line.confidence)
+                       confidence: line.confidence, isUpsideDown: line.isUpsideDown)
+    }
+}
+
+/// `lines` with those of a second reading that fill its gaps: the right way up, and not over a
+/// line already there.
+nonisolated func addingLines(_ again: [RecognizedLine], to lines: [RecognizedLine]) -> [RecognizedLine] {
+    lines + again.filter { new in
+        !new.isUpsideDown && !lines.contains { old in
+            let shared = old.box.intersection(new.box)
+            guard !shared.isNull else { return false }
+            return shared.width * shared.height > 0.3 * min(old.box.width * old.box.height, new.box.width * new.box.height)
+        }
     }
 }
 
@@ -112,7 +140,9 @@ nonisolated func recognizeText(in image: CGImage, mode: PartReadMode = .accurate
         let b = observation.boundingBox   // normalised, origin bottom-left
         return RecognizedLine(text: best.string,
                               box: CGRect(x: b.minX, y: 1 - b.maxY, width: b.width, height: b.height),
-                              confidence: best.confidence)
+                              confidence: best.confidence,
+                              isUpsideDown: observation.topLeft.y < observation.bottomLeft.y
+                                  && observation.topRight.x < observation.topLeft.x)
     }
 }
 
@@ -263,9 +293,12 @@ nonisolated let partNameRightLimit: CGFloat = 0.66
 /// instrument labels are smaller.
 nonisolated let partNameMinHeight: CGFloat = 0.011
 
-/// True for a line in brackets — a cue ("(Bass Clar.)", "(DRUMS)"), never a part name.
+/// True for a line in brackets — a cue ("(Bass Clar.)", "(DRUMS)"), never a part name. A clef
+/// after the name isn't a cue: "Euphonium (T.C.)".
 nonisolated func isBracketedLine(_ text: String) -> Bool {
     let t = text.trimmingCharacters(in: .whitespaces)
+    if !t.hasPrefix("("), t.hasSuffix(")"), let open = t.lastIndex(of: "("),
+       ["t c", "tc", "b c", "bc", "treble clef", "bass clef"].contains(normalisedPartText(String(t[open...]))) { return false }
     return t.hasPrefix("(") || t.hasPrefix("[") || (t.hasSuffix(")") && t.contains("("))
 }
 
@@ -337,6 +370,31 @@ nonisolated func partNameLine(in lines: [RecognizedLine], order: [String],
     partNameMatch(in: lines, matcher: InstrumentMatcher(order: order), ignoring: repeated)?.line
 }
 
+/// The header engraving software prints on a part's later pages: "Trumpet 3 : 2" is page 2 of
+/// Trumpet 3.
+nonisolated struct RunningHeader: Equatable, Sendable {
+    /// The part, as read.
+    let part: String
+    /// The page of the part, 2 or more.
+    let page: Int
+}
+
+/// The running header at the top of a page, or nil. The colon and the number must both be
+/// there, so a part number ("Trumpet 3") is never taken for a page number.
+nonisolated func runningHeader(in lines: [RecognizedLine]) -> RunningHeader? {
+    let headers: [(CGFloat, RunningHeader)] = lines.compactMap { line in
+        guard line.confidence >= 0.5, line.box.minY < 0.12, let colon = line.text.lastIndex(of: ":"),
+              let page = Int(line.text[line.text.index(after: colon)...].trimmingCharacters(in: .whitespaces)),
+              (2...40).contains(page) else { return nil }
+        // An underlined or plain "I" is often read as a bar.
+        let part = line.text[..<colon].replacingOccurrences(of: "|", with: "I").trimmingCharacters(in: .whitespaces)
+        guard part.filter(\.isLetter).count >= 3, part.split(separator: " ").count <= 6,
+              !isBracketedLine(part) else { return nil }
+        return (line.box.minY, RunningHeader(part: part, page: page))
+    }
+    return headers.min { $0.0 < $1.0 }?.1
+}
+
 /// Where the Step 2 preview should look on a page: the part name's box, or failing that the
 /// first clump of text from the top (the most top-left line with two or more letters or
 /// digits), so a page whose top-left corner is blank doesn't preview as white. Nil when the
@@ -382,6 +440,11 @@ nonisolated func recognisedPartName(line: String, match: InstrumentMatcher.Match
     let words = normalisedPartText(line).split(separator: " ").map(String.init)
     var name = preferredInstrumentDisplayName(match.instrument)
     let bare = match.instrument.lowercased()
+    // "Clarinet in E♭", whose flat may be read as anything ("EL", "E›").
+    let key = words.dropFirst(match.firstWord + match.wordCount).prefix(2)
+    if bare == "clarinet", key.first == "in", let e = key.last, e.hasPrefix("e"), e.count <= 2 {
+        name = preferredInstrumentDisplayName("eb clarinet")
+    }
     if ["alto", "tenor", "bari", "baritone"].contains(bare) {
         let neighbours = [match.index - 1, match.index + 1].filter { order.indices.contains($0) }.map { order[$0].lowercased() }
         if neighbours.contains(where: { $0.contains("sax") }) {
@@ -548,6 +611,19 @@ nonisolated struct PartReading: Equatable, Sendable {
     let method: String?
 }
 
+/// What each page's running header calls its part: by the instrument it names, or, for one not
+/// in the instrument order ("Tam-Tam"), as printed when two pages or more agree on it.
+nonisolated func runningHeaderNames(_ headers: [RunningHeader?], matcher: InstrumentMatcher, order: [String]) -> [String?] {
+    let counts = Dictionary(grouping: headers.compactMap { $0 }) { normalisedPartText($0.part) }.mapValues(\.count)
+    return headers.map { header in
+        guard let header else { return nil }
+        if let match = matcher.match(header.part, forgiving: true) {
+            return recognisedPartName(line: header.part, match: match, order: order)
+        }
+        return counts[normalisedPartText(header.part), default: 0] >= 2 ? tidiedPartName(header.part) : nil
+    }
+}
+
 /// Reads a PDF's parts from each page's recognised lines (nil for a page that couldn't be
 /// read). Fewer than half the pages read, or no text anywhere, suggests nothing.
 ///
@@ -560,12 +636,17 @@ nonisolated struct PartReading: Equatable, Sendable {
 ///   ("Bass Clarinet" in a tenor sax part, #41), and a blank beats a wrong name. Except
 ///   "Score", which may come from the next two pages, after a cover;
 /// - otherwise, where the part name changes (`suggestedParts(pageNames:)`).
+/// Running headers ("Trumpet 3 : 2") help all three: they place a part's first page, and name
+/// it when its own name couldn't be read.
 nonisolated func readParts(_ pages: [[RecognizedLine]?], order: [String]) -> PartReading {
     let matcher = InstrumentMatcher(order: order)
     let readable = pages.compactMap { $0 }
     let repeated = repeatedLines(readable)
-    let names: [String?] = pages.map { lines in
+    let headers = pages.map { $0.flatMap(runningHeader(in:)) }
+    let headerNames = runningHeaderNames(headers, matcher: matcher, order: order)
+    let names: [String?] = pages.enumerated().map { i, lines in
         guard let lines else { return nil }
+        if headers[i] != nil { return headerNames[i] }
         if looksLikeScorePage(lines, matcher: matcher) { return "Score" }
         return partNameMatch(in: lines, matcher: matcher, ignoring: repeated)
             .map { recognisedPartName(line: $0.line.text, match: $0.match, order: order) }
@@ -583,19 +664,42 @@ nonisolated func readParts(_ pages: [[RecognizedLine]?], order: [String]) -> Par
         return nothing("No text was found at the tops of the pages.")
     }
 
-    switch titlePages(pages, matcher: matcher) {
+    /// The part's own name on its first page, else what its later pages' headers call it.
+    func partName(from start: Int, to end: Int) -> String {
+        names[start] ?? (start..<end).lazy.compactMap { headerNames[$0] }.first ?? ""
+    }
+    // "Trumpet 3 : 2" means Trumpet 3 began on the page before, title read or not.
+    let headerStarts = Set(headers.enumerated().compactMap { i, header in header.map { i - $0.page + 1 } }
+        .filter { $0 >= 0 && headers[$0] == nil })
+
+    var titles = titlePages(pages, matcher: matcher)
+    if headerStarts.contains(where: { $0 > 0 }) {
+        if case .repeated(let titled) = titles { titles = .repeated(titled.union(headerStarts)) }
+        if case .onlyFirst = titles { titles = .repeated(headerStarts) }
+    }
+    switch titles {
     case .repeated(let titled):
-        let starts = (titled.union([0])).sorted()
-        let parts = starts.map { SuggestedPart(startPage: $0, name: names[$0] ?? "") }
+        // A page with a running header is never a part's first page.
+        let starts = titled.filter { headers[$0] == nil }.union([0]).sorted()
+        let parts = zip(starts, starts.dropFirst() + [pages.count]).map { start, end in
+            SuggestedPart(startPage: start, name: partName(from: start, to: end))
+        }
         return PartReading(pageNames: names, pagesRead: readable.count, parts: parts, problem: nil, method: "titles")
     case .onlyFirst:
         // A score's first page may be a cover with no staves (Ebony Concerto's is), so "Score"
         // can come from the next pages too; a doubling never reads as "Score".
-        let name = names.first.flatMap { $0 } ?? (names.prefix(3).contains("Score") ? "Score" : "")
+        let ownName = partName(from: 0, to: pages.count)
+        let name = !ownName.isEmpty ? ownName : (names.prefix(3).contains("Score") ? "Score" : "")
         return PartReading(pageNames: names, pagesRead: readable.count,
                            parts: [SuggestedPart(startPage: 0, name: name)], problem: nil, method: "titles")
     case .none:
-        let parts = suggestedParts(pageNames: names)
+        // A header names the part that's already going on, so it only fills in its first page.
+        var startNames = names
+        for i in names.indices where headers[i] != nil { startNames[i] = nil }
+        for start in headerStarts where startNames[start] == nil {
+            startNames[start] = headerNames[(start + 1)...].lazy.compactMap { $0 }.first
+        }
+        let parts = suggestedParts(pageNames: startNames)
         if parts.isEmpty {
             return nothing(names.contains { $0 != nil }
                 ? "Too few part names were recognised to tell where the parts start."

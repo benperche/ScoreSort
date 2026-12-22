@@ -359,3 +359,78 @@ struct CLIReadPartsTests {
         #expect(throws: (any Error).self) { try ScoreSortCLI.parseEnsemble("brass band") }
     }
 }
+
+// MARK: - Running headers and upside-down readings
+
+/// From *Xerxes* (97 pages): engraved parts whose later pages say "Trumpet 3 : 2".
+@MainActor
+@Suite("Part recognition: running headers")
+struct RunningHeaderTests {
+    private let band = InstrumentOrders.defaultOrders["band"]!
+
+    /// A part's first page, `name` nil when it couldn't be read.
+    private func first(_ name: String?, title: Bool = true) -> [RecognizedLine] {
+        (name.map { [line($0, y: 0.06)] } ?? []) + (title ? [line("Xerxes", x: 0.45, y: 0.06), line("John Mackey", x: 0.8, y: 0.08)] : [])
+    }
+    private func later(_ header: String) -> [RecognizedLine] { [line(header, y: 0.04), line("89", y: 0.1)] }
+    private func parts(_ pages: [[RecognizedLine]?]) -> [SuggestedPart] { readParts(pages, order: band).parts }
+
+    @Test("a header is a name, a colon and a page number; a part number isn't one")
+    func shape() {
+        #expect(runningHeader(in: later("Trumpet 3 : 2")) == RunningHeader(part: "Trumpet 3", page: 2))
+        #expect(runningHeader(in: later("Bb Clarinet | :3")) == RunningHeader(part: "Bb Clarinet I", page: 3))
+        for text in ["Trumpet 3", "Percussion : Key", "tune: F, B, C", ": 2", "Flute : 1", "(Flute) : 2", "4:4"] {
+            #expect(runningHeader(in: later(text)) == nil, "\(text)")
+        }
+        #expect(runningHeader(in: [line("Trumpet 3 : 2", y: 0.3)]) == nil)
+    }
+
+    @Test("a header names a part whose first page couldn't be read, but not over its own name")
+    func names() {
+        #expect(parts([first("Piccolo"), later("Piccolo : 2"), first(nil), later("Trumpet 3 : 2"),
+                       first("Euphonium (T.C.)"), later("Euphonium : 2"), first("Horn 1"), later("Horn | : 2")])
+            == [SuggestedPart(startPage: 0, name: "Piccolo"), SuggestedPart(startPage: 2, name: "Trumpet 3"),
+                SuggestedPart(startPage: 4, name: "Euphonium TC"), SuggestedPart(startPage: 6, name: "Horn 1")])
+    }
+
+    @Test("a header finds a part whose title couldn't be read either")
+    func starts() {
+        #expect(parts([first("Bassoon 2"), later("Bassoon 2 : 2"), first("Contrabassoon", title: false), later("Contrabassoon : 2"),
+                       [], later("Bb Contrabass Clarinet : 2"), later("Bb Contrabass Clarinet : 3"), first("Tuba"), later("Tuba : 2")])
+            == [SuggestedPart(startPage: 0, name: "Bassoon 2"), SuggestedPart(startPage: 2, name: "Contrabassoon"),
+                SuggestedPart(startPage: 4, name: "Contrabass Clarinet"), SuggestedPart(startPage: 7, name: "Tuba")])
+    }
+
+    @Test("without titles too, and one part stays one part")
+    func withoutTitles() {
+        #expect(parts([first("Flute 1", title: false), later("Flute 1 : 2"), first(nil, title: false), later("Oboe : 2")])
+            == [SuggestedPart(startPage: 0, name: "Flute 1"), SuggestedPart(startPage: 2, name: "Oboe")])
+        #expect(parts([first(nil), later("Tenor Sax 2 : 2"), later("Tenor Sax 2 : 3")])
+            == [SuggestedPart(startPage: 0, name: "Tenor Saxophone 2")])
+    }
+
+    @Test("an instrument ScoreSort doesn't know is named as printed, once two pages agree")
+    func unknownInstrument() {
+        let known = [first("Piccolo"), later("Piccolo : 2")]
+        #expect(parts(known + [first(nil), later("Tam-Tam : 2"), later("Tam-Tam : 3")]).last?.name == "Tam-Tam")
+        #expect(parts(known + [first(nil), later("Ivxq~ : 2")]).last?.name == "")
+    }
+
+    @Test("a clef in brackets isn't a cue, and Clarinet in E flat is the E flat clarinet")
+    func clefsAndKeys() {
+        #expect(!isBracketedLine("Euphonium (T.C.)") && !isBracketedLine("Baritone (Treble Clef)"))
+        #expect(isBracketedLine("(T.C.)") && isBracketedLine("play (Flute)") && isBracketedLine("(Bass Clar.)"))
+        for text in ["Clarinet in Eb", "Clarinet in EL", "Clarinet in E›"] {
+            #expect(readParts([[line(text, y: 0.06)]], order: band).pageNames == ["Eb Clarinet"], "\(text)")
+        }
+        #expect(readParts([[line("Clarinet in Bb 2", y: 0.06)]], order: band).pageNames == ["Clarinet 2"])
+    }
+
+    @Test("a second reading fills the gaps upside-down lines leave, and nothing else")
+    func secondReading() {
+        let kept = [line("Xerxes", x: 0.45, y: 0.06)]
+        var flipped = line("eqUL", y: 0.2); flipped.isUpsideDown = true
+        let again = [line("Tuba", y: 0.06), line("Xerxas", x: 0.46, y: 0.061), flipped]
+        #expect(addingLines(again, to: kept).map(\.text) == ["Xerxes", "Tuba"])
+    }
+}
