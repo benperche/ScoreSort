@@ -464,7 +464,7 @@ extension ScoreSortCLI {
 
     // MARK: - Shared option parsing
 
-    static func parseEnsemble(_ text: String) throws -> EnsembleType {
+    nonisolated static func parseEnsemble(_ text: String) throws -> EnsembleType {
         guard let ensemble = EnsembleType.allCases.first(where: { $0.rawValue.lowercased() == text.lowercased() }) else {
             throw CommandError("The ensemble is band, jazz or orchestra (got “\(text)”).")
         }

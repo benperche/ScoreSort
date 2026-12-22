@@ -174,7 +174,7 @@ func renumberAfterDeletion(_ parts: [PresetPart]) -> [PresetPart] {
 
 /// Returns the base name of an instrument by stripping a trailing integer.
 /// "Flute 1" → "Flute", "Horn in F 3" → "Horn in F", "Score" → "Score"
-private func splitSuggestionBaseName(_ name: String) -> String {
+private nonisolated func splitSuggestionBaseName(_ name: String) -> String {
     let trimmed = name.trimmingCharacters(in: .whitespaces)
     let parts = trimmed.components(separatedBy: " ")
     if parts.count >= 2, let last = parts.last, Int(last) != nil {
@@ -185,7 +185,7 @@ private func splitSuggestionBaseName(_ name: String) -> String {
 
 /// Normalises an instrument name to a canonical group key for alias matching.
 /// "Alto Sax", "Alto Saxophone", "Alto" → "alto saxophone"
-private func splitSuggestionGroupKey(_ name: String) -> String {
+private nonisolated func splitSuggestionGroupKey(_ name: String) -> String {
     let base = splitSuggestionBaseName(name).lowercased()
     let aliases: [(Set<String>, String)] = [
         (["alto sax", "alto saxophone", "alto"], "alto saxophone"),
@@ -243,7 +243,7 @@ func clefCompanion(for name: String) -> String? {
 /// "Special Alto Sax" → "Alto Saxophone") so suggestions read in full. Detection is
 /// unaffected — it still matches the abbreviations in the instrument-order arrays.
 /// Everything that isn't a saxophone is returned unchanged.
-func preferredInstrumentDisplayName(_ name: String) -> String {
+nonisolated func preferredInstrumentDisplayName(_ name: String) -> String {
     let lower = name.lowercased()
     // Combined / shared parts (e.g. early-grade band's "Trombone Baritone Bassoon") are
     // left exactly as written — the baritone/euphonium canonicalisation below would
@@ -293,7 +293,7 @@ func preferredInstrumentDisplayName(_ name: String) -> String {
 /// including reversed word orders the group-key table misses (e.g. "Sax Alto" / "Alto
 /// Sax" / "Alto Saxophone" all → "alto saxophone"). Used to skip same-instrument aliases
 /// when finding the next distinct instrument for a suggestion.
-func instrumentIdentityKey(_ name: String) -> String {
+nonisolated func instrumentIdentityKey(_ name: String) -> String {
     let preferred = preferredInstrumentDisplayName(name)
     if preferred.lowercased().hasSuffix("saxophone") { return preferred.lowercased() }
     return splitSuggestionGroupKey(splitSuggestionBaseName(name))

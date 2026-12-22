@@ -77,7 +77,7 @@ final class PageTextCache {
         progress(already)
         guard !toRead.isEmpty else { return results }
 
-        final class Counter: @unchecked Sendable {
+        nonisolated final class Counter: @unchecked Sendable {
             let lock = NSLock()
             var value = 0
             func next() -> Int { lock.lock(); defer { lock.unlock() }; value += 1; return value }

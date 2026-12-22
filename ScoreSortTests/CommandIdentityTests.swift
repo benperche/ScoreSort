@@ -30,7 +30,7 @@ struct CommandIdentityTests {
     /// keep it out of command mode (as in `MCPServerTests`).
     private func command(_ arguments: [String]) throws -> Process {
         let process = Process()
-        process.executableURL = try #require(Bundle.main.executableURL)
+        process.executableURL = Bundle.main.executableURL
         process.arguments = arguments
         process.environment = commandEnvironment
         return process

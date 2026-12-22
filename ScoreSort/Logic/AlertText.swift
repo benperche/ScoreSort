@@ -15,8 +15,8 @@ import Foundation
 
 /// The longest message shown as plain alert text: about what fits comfortably on a small
 /// laptop screen in an alert's narrow column.
-let alertMessageMaximumLength = 500
-let alertMessageMaximumLines = 12
+nonisolated let alertMessageMaximumLength = 500
+nonisolated let alertMessageMaximumLines = 12
 
 /// `message` as an alert shows it: `summary` as the alert's own text, and `details` — only for
 /// a long message — in a scrolling box under it. The summary is the first paragraph when that

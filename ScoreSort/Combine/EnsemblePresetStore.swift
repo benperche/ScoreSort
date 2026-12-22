@@ -16,13 +16,13 @@ import Combine
 
 // MARK: - Ensemble Preset Model
 
-struct PresetPart: Identifiable, Codable, Equatable {
+nonisolated struct PresetPart: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var copies: Int
 }
 
-struct EnsemblePreset: Identifiable, Codable, Equatable {
+nonisolated struct EnsemblePreset: Identifiable, Codable, Equatable {
     var id = UUID()
     var name: String
     var parts: [PresetPart]

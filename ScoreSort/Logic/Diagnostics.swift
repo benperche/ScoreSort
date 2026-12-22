@@ -23,7 +23,7 @@ import os
 
 /// Where Report a Problem's email goes. Forwarded to the developer's inbox, so it can change
 /// without anyone's reports going astray.
-let problemReportAddress = "scoresort@benperche.com"
+nonisolated let problemReportAddress = "scoresort@benperche.com"
 
 /// The system log for command-line and AI-assistant commands (Console, category "command").
 /// They run in their own process, so they never reach the app's report; arguments and messages
@@ -89,7 +89,7 @@ nonisolated final class DiagnosticLog: @unchecked Sendable {
 // MARK: - Hiding names
 
 /// Placeholder for a hidden name or path.
-let hiddenNameMark = "[name]"
+nonisolated let hiddenNameMark = "[name]"
 
 /// `text` with file and folder names taken out, as far as they can be recognised: anything in
 /// quotes (ScoreSort quotes the names it shows), paths in the home folder, on other disks and

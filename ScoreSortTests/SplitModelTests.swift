@@ -20,7 +20,9 @@ private let a3Landscape = CGSize(width: 1191, height: 842)
 /// A model with a freshly opened PDF of `pages` pages called "`name`.pdf".
 @MainActor
 private func openedModel(pages: Int, size: CGSize = a4, name: String = "Holst Suite",
-                         model: SplitModel = SplitModel()) throws -> (model: SplitModel, suggestion: SplitLoadSuggestion) {
+                         model given: SplitModel? = nil) throws -> (model: SplitModel, suggestion: SplitLoadSuggestion) {
+    // Made here, not as a default argument: a default argument isn't on the main actor.
+    let model = given ?? SplitModel()
     let url = temporaryFolder("splitmodel").appendingPathComponent("\(name).pdf")
     writeDrawnPDF(pages: pages, size: size, to: url)
     let suggestion = try #require(model.load(from: url))
