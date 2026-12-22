@@ -119,7 +119,7 @@ Several folders can be imported at once and worked through one at a time. The qu
 
 ## Bulk Part Rename — `BulkRenameView`
 
-Takes a folder or individual PDFs (`loadedFiles`), a shared `baseFileName` and a per-file suffix (`suffixes`, with the same instrument autocomplete as Split Step 2). Stages (`BulkStage`): `.base` → `.prefix` → `.summary`.
+Takes a folder or individual PDFs (`loadedFiles`), a shared `baseFileName` and a per-file suffix (`suffixes`, with the same instrument autocomplete as Split Step 2, and the same list: `splitSuggestionOrder`, never `InstrumentOrders.getOrder` directly, which includes the rare instruments kept out of the next-part suggestions). Stages (`BulkStage`): `.base` → `.prefix` → `.summary`.
 
 - With **"Prefix score order"** on (`@AppStorage("prefixEnabled")`), `executeRename()` builds `PrefixItem`s (nothing on disk yet) and shows the shared `PrefixOrderStepView`; its `onApply` runs `applyPrefixAndRenameBulk(orderedItems:)`.
 - With it off, `executeRename()` renames straight to base + separator + suffix; duplicate output names block the button (`hasDuplicateNames`).

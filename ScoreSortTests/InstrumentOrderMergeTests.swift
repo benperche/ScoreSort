@@ -108,6 +108,40 @@ struct NewInstrumentNamesTests {
             #expect(!walk.contains(name), "\(name)")
         }
     }
+
+    @Test("contra-alto clarinet and bass saxophone are offered while typing, and never numbered")
+    func rareLowReeds() {
+        for ensemble in [EnsembleType.band, .jazz, .orchestra] {
+            let walk = splitSuggestionDisplayNames(splitSuggestionOrder(for: ensemble)).map { $0.lowercased() }
+            #expect(!walk.contains { $0.contains("bass sax") || $0.contains("contra-alto") || $0.contains("contra alto") || $0.contains("contralto") })
+            let typed = splitSuggestionTypedOptions(for: ensemble, alreadyOffered: [])
+            #expect(typed.contains("Bass Saxophone") && typed.contains("Contra-alto Clarinet"))
+        }
+        for name in ["Contra Alto Clarinet", "Contra-Alto Clarinet", "Contralto Clarinet", "Bass Sax", "Bass Saxophone"] {
+            #expect(splitSuggestionTypicalPartCount(name) == 1, "\(name)")
+        }
+        let band = splitSuggestionOrder(for: .band)
+        #expect(splitSuggestionStartingNumberedName(prevSuffix: "Bass Clarinet", instrumentNames: band) == "Contrabass Clarinet")
+        #expect(splitSuggestionStartingNumberedName(prevSuffix: "Baritone Saxophone", instrumentNames: band) == "Cornet 1")
+        // Once one is named, the score carries on from beside it.
+        #expect(splitSuggestionStartingNumberedName(prevSuffix: "Contra Alto Clarinet", instrumentNames: band) == "Contrabass Clarinet")
+        #expect(splitSuggestionStartingNumberedName(prevSuffix: "Bass Saxophone", instrumentNames: band) == "Cornet 1")
+        #expect(nextSuggestionIndex(after: "Contra-alto Clarinet", in: band, usedKeys: []).map { band[$0] } == "Contrabass Clarinet")
+    }
+
+    @Test("the list never shows two spellings of one instrument")
+    func oneSpellingEach() {
+        for ensemble in [EnsembleType.band, .jazz, .orchestra] {
+            let names = splitSuggestionDisplayNames(splitSuggestionOrder(for: ensemble))
+            #expect(!names.isEmpty)
+            // Clefs, clarinets in A or Bb, and String or Double Bass are all printed on real
+            // parts, so they keep a row each.
+            let choices: Set<String> = ["euphonium", "clarinet", "double bass"]
+            let repeated = Dictionary(grouping: names, by: instrumentIdentityKey)
+                .filter { $0.value.count > 1 && !choices.contains($0.key) }
+            #expect(repeated.isEmpty, "\(ensemble): \(repeated)")
+        }
+    }
 }
 
 @MainActor

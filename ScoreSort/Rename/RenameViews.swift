@@ -1282,10 +1282,10 @@ struct BulkRenameView: View {
     @AppStorage(PartFolderMode.defaultsKey) private var partFolderMode: PartFolderMode = .off
     @AppStorage(PartFolderMode.numberedDefaultsKey) private var numberedFolders: Bool = false
 
-    // ── Instrument names — the selected ensemble's score order (so suggestions
-    // follow that ensemble; e.g. in a band, Horn comes right after Trumpet) ──
+    // ── Instrument names — the same suggestions as Split's naming step: the selected
+    // ensemble's score order, without the rare instruments ──
     private var instrumentNames: [String] {
-        InstrumentOrders.getOrder(for: prefixEnsembleType).map { $0.capitalized }
+        splitSuggestionOrder(for: prefixEnsembleType)
     }
 
     // ── Validation ────────────────────────────────────────────────────────

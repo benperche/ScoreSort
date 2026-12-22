@@ -196,8 +196,10 @@ private nonisolated func splitSuggestionGroupKey(_ name: String) -> String {
         // the walk counts them together and rolls on (not "another round of clarinets").
         (["bb clarinet", "b-flat clarinet", "clarinet in bb", "clarinet in b-flat",
           "a clarinet", "clarinet in a"], "clarinet"),
+        (["eb clarinet", "eflat clarinet"], "eb clarinet"),
         (["bass clar", "bass clarinet"], "bass clarinet"),
         (["contra clarinet", "contrabass clarinet", "contra bass clarinet"], "contrabass clarinet"),
+        (["contra alto clarinet", "contra-alto clarinet", "contralto clarinet"], "contra-alto clarinet"),
         // Pure spelling variants of one instrument (mirror preferredInstrumentDisplayName).
         (["drums", "drum set", "drumset", "drum kit", "drumkit"], "drums"),
         (["vibraphone", "vibes"], "vibraphone"),
@@ -206,8 +208,10 @@ private nonisolated func splitSuggestionGroupKey(_ name: String) -> String {
         (["bb trumpet", "trumpet in bb", "b-flat trumpet"], "trumpet"),
         (["french horn", "horn in f", "f horn"], "horn"),
         (["trombone", "tenor trombone"], "trombone"),
-        (["bass tbn", "bass trombone"], "bass trombone"),
+        (["bass tbn", "bass trombone", "trombone bass"], "bass trombone"),
         (["string bass", "double bass", "contrabass"], "double bass"),
+        (["glock", "glockenspiel"], "glockenspiel"),
+        (["xylo", "xylophone"], "xylophone"),
         (["vln", "violin"], "violin"),
         (["vla", "viola"], "viola"),
         (["vlc", "cello", "violoncello"], "cello"),
@@ -302,9 +306,17 @@ nonisolated func instrumentIdentityKey(_ name: String) -> String {
 /// Index of the next *distinct* instrument after `prev` in `order` — skips aliases of
 /// `prev` (so "Tenor Saxophone" rolls to the next instrument, not another tenor spelling).
 /// nil when `prev` isn't a recognised instrument.
+///
+/// A rare instrument left out of `order` counts as the one it sits beside in the score, so
+/// a contra-alto clarinet is followed by the contrabass, as a bass clarinet is.
 func nextDistinctInstrumentIndex(after prev: String, in order: [String]) -> Int? {
-    let prevKey = instrumentIdentityKey(prev)
-    guard let idx = order.firstIndex(where: { instrumentIdentityKey($0) == prevKey }) else { return nil }
+    var prevKey = instrumentIdentityKey(prev)
+    var found = order.firstIndex(where: { instrumentIdentityKey($0) == prevKey })
+    if found == nil, let neighbour = splitSuggestionNeighbours[prevKey] {
+        prevKey = neighbour
+        found = order.firstIndex(where: { instrumentIdentityKey($0) == prevKey })
+    }
+    guard let idx = found else { return nil }
     var next = idx + 1
     while next < order.count, instrumentIdentityKey(order[next]) == prevKey { next += 1 }
     return min(next, order.count - 1)
@@ -331,6 +343,7 @@ func splitSuggestionTypicalPartCount(_ baseName: String, ensemble: EnsembleType 
         "flute": 2, "alto flute": 1, "bass flute": 1, "piccolo": 1,
         "oboe": 2, "oboe d'amore": 1, "english horn": 1, "bassoon": 2, "contrabassoon": 1,
         "eb clarinet": 1, "clarinet": 3, "alto clarinet": 1, "bass clarinet": 1, "contrabass clarinet": 1,
+        "contra-alto clarinet": 1, "bass saxophone": 1,
         "trombone baritone bassoon": 1, "mallets": 1,
         "soprano saxophone": 1, "alto saxophone": 2, "tenor saxophone": 1, "baritone saxophone": 1,
         "cornet": 3, "trumpet": 3, "horn": 4, "trombone": 3, "bass trombone": 1,
@@ -400,7 +413,7 @@ let splitSuggestionTypedOnlyNames = [
     "Bb Clarinet", "Bb Bass Clarinet", "Eb Alto Saxophone", "Bb Tenor Saxophone",
     "Eb Baritone Saxophone", "Bb Trumpet", "C Trumpet", "F Horn", "Eb Horn",
     // Less common instruments.
-    "Contra-alto Clarinet", "Flugelhorn", "Sousaphone", "Bass Guitar", "Synthesizer",
+    "Contra-alto Clarinet", "Bass Saxophone", "Flugelhorn", "Sousaphone", "Bass Guitar", "Synthesizer",
     "Tuned Percussion",
     // Flexible-instrumentation (flex band) parts.
     "Part 1", "Part 2", "Part 3", "Part 4", "Part 5",
@@ -416,7 +429,17 @@ let splitSuggestionWalkExcluded: Set<String> = [
     "conductor", "vocal", "vocals", "voice", "choir", "lead sheet",
     "part 1", "part 2", "part 3", "part 4", "part 5",
     "contra alto clarinet", "contra-alto clarinet", "contralto clarinet", "contra bass clarinet",
+    "bass sax", "bass saxophone",
+    "alto", "tenor", "bari", "eupho", "eflat clarinet", "trombone bass",
+    "glock", "xylo", "basses",
     "flugelhorn", "sousaphone", "synthesizer", "synth", "bass guitar", "electric bass",
+]
+
+/// Rare instruments kept out of the walk, and the instrument each comes straight after
+/// (both as `instrumentIdentityKey`).
+nonisolated let splitSuggestionNeighbours: [String: String] = [
+    "contra-alto clarinet": "bass clarinet", "bass saxophone": "baritone saxophone",
+    "flugelhorn": "trumpet", "sousaphone": "tuba",
 ]
 
 /// Everything offered while typing that isn't in the walk (`splitSuggestionOrder`): the jazz
