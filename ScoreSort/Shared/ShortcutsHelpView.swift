@@ -61,6 +61,7 @@ struct ShortcutsHelpView: View {
                     shortcutRow("⇧↑ / ⇧↓", "Extend the output-file selection")
                     shortcutRow("Space", "Add / remove a split at the current page")
                     shortcutRow("S", "Swap the current page with the next")
+                    shortcutRow("1 – 9", "Set the stride (pages per file)")
                     shortcutRow("R", "Re-stride: apply stride from here to the end")
                     shortcutRow("⌫", "Skip the current page / output file")
                     shortcutRow("⌘Z / ⇧⌘Z", "Undo / Redo split edits")

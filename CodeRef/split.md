@@ -61,7 +61,7 @@ Pure functions (`Logic/SplitLogic.swift`):
 
 ### Layout
 
-Left half: `SplitControlsSection` over a `PDFPageView` of the current page (with the stamp drawn in when the page will be stamped — `previewStamp`). Right half: the Split Pattern box (Stride stepper, **Apply** (`applyStride`), **Clear All** (`clearAllMarkers`)), the Output Files list of `FilePreviewCard`s, and **Next: Name Files**. The toolbar has **Suggest Splits**, the `StampMenuButton`, a **Fix Scan** pull-down (Split Double Pages…, Fix Booklet Order) and **Clear File**. The Actions menu has Suggest Splits…, Split Double Pages…, Fix Booklet Order, Use Bookmarks…, Clear All Splits.
+Left half: `SplitControlsSection` over a `PDFPageView` of the current page (with the stamp drawn in when the page will be stamped — `previewStamp(on:)`). The view's `PagePreviewLoader` draws `model.likelyNextPages` (next, previous, next and previous files' starts, one after next) ahead, so the page and its labels change together; a page not ready yet shows the old picture faded ([shared.md](shared.md#shared-infrastructure)). Right half: the Split Pattern box (**Clear All** (`clearAllSplits`); the Stride stepper with the two ways to use it, **Apply to All** (`applyStride`) and **Re-stride from Here** (`restrideFromCurrentPage`)), `SplitOutputFilesList` (the `FilePreviewCard`s; it scrolls to `currentFileIndex` as the page changes, just far enough and **not animated**: with the arrow held down, animated steps measured from a moving list and stopped short), and **Next: Name Files**. The toolbar has **Suggest Splits**, the `StampMenuButton`, a **Fix Scan** pull-down (Split Double Pages…, Fix Booklet Order) and **Clear File**. The Actions menu has Suggest Splits…, Split Double Pages…, Fix Booklet Order, Use Bookmarks…, Clear All Splits.
 
 ### Suggest Splits — `Split/SuggestSplitsSheet.swift` (#17)
 
@@ -85,7 +85,7 @@ Reading the pages also fills the cache Step 2's previews use.
 
 ### Keys
 
-`.onKeyPress` on Step 1 (gated on `selectedTab == 2`): ← → page (⌘ to first/last), ↑ ↓ jump between file starts (⇧ extends the file selection), Space toggles a split (not on page 0), Return continues when allowed, **S** swap with next, **R** re-stride from here. The keys stay in the view; what they do is a model operation (`goToNextPage`, `goToNextFile`, …).
+`.onKeyPress` on Step 1 (gated on `selectedTab == 2`): ← → page (⌘ to first/last), ↑ ↓ jump between file starts (⇧ extends the file selection), Space toggles a split (not on page 0), Return continues when allowed, **S** swap with next, **1–9** set the stride (`SplitModel.stride(forKey:)`; nothing is split until R or Apply to All), **R** re-stride from here. The keys stay in the view; what they do is a model operation (`goToNextPage`, `goToNextFile`, …).
 
 An `NSEvent` local monitor (installed in `onAppear`, removed in `onDisappear`, gated on the tab and skipped when an `NSTextView` is first responder) handles:
 - **⌫ / ⌦** → `model.toggleSkipForDeleteKey()`: `.page` skips or un-skips the current page; `.file` the selected files, or the current one.

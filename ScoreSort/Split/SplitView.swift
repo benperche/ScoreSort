@@ -45,6 +45,8 @@ struct SplitView: View {
     @State private var prefixRoundID: Int = 0
     @State private var summaryNames: [String] = []
     @State private var pendingFolderURL: URL? = nil
+    /// Page pictures drawn ahead, so the page and its labels change together.
+    @State private var previewLoader = PagePreviewLoader()
     /// Whether the main window has the keyboard: not a sheet over it, Settings or another app.
     @State private var windowIsKey = false
     /// Retained reference to the local NSEvent monitor that handles the delete key.
@@ -351,8 +353,7 @@ struct SplitView: View {
                                     }
                                 },
                                 onSkipCurrentPage: { model.toggleSkipPage(model.currentPage) },
-                                onSwapWithNext: model.swapCurrentPageWithNext,
-                                onRestride: model.restrideFromCurrentPage
+                                onSwapWithNext: model.swapCurrentPageWithNext
                             )
 
                             Divider()
@@ -361,8 +362,14 @@ struct SplitView: View {
                             PDFPageView(
                                 page: document.page(at: model.currentPage),
                                 rotation: 0,
-                                stamp: previewStamp
+                                stamp: previewStamp(on: model.currentPage),
+                                loader: previewLoader,
+                                nearby: model.likelyNextPages.compactMap { index in
+                                    document.page(at: index).map { .init(page: $0, stamp: previewStamp(on: index)) }
+                                }
                             )
+                            .onChange(of: document) { previewLoader.removeAll() }
+                            .onDisappear { previewLoader.removeAll() }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .padding(.horizontal)
                             .contentShape(Rectangle())
@@ -380,27 +387,12 @@ struct SplitView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             // ── Stride / pattern controls ─────────────────────
                             VStack(alignment: .leading, spacing: 10) {
-                                Text("Split Pattern")
-                                    .font(.headline)
-
-                                HStack(spacing: 8) {
-                                    Text("Stride:")
-                                        .foregroundColor(.secondary)
-                                    Stepper(value: $model.stride, in: 1...20, label: {
-                                        Text("\(model.stride) \(model.stride == 1 ? "page" : "pages")")
-                                            .frame(minWidth: 55, alignment: .leading)
-                                    })
-                                    Button("Apply") {
-                                        model.applyStride()
-                                    }
-                                    .buttonStyle(.bordered)
-                                    .help("Re-apply stride from scratch, clearing any manual adjustments")
-
+                                HStack {
+                                    Text("Split Pattern")
+                                        .font(.headline)
                                     Spacer()
-
                                     // Lives here rather than the toolbar: it belongs with
-                                    // Apply, which is the other thing that sets every split
-                                    // marker at once.
+                                    // Apply to All, which also sets every split marker at once.
                                     Button(action: model.clearAllSplits) {
                                         Label("Clear All", systemImage: "trash")
                                     }
@@ -409,14 +401,36 @@ struct SplitView: View {
                                     .help("Remove every split marker and start the pattern again")
                                 }
 
+                                // The stride and the two ways to use it, together.
+                                HStack(spacing: 8) {
+                                    Text("Stride:")
+                                        .foregroundColor(.secondary)
+                                    Stepper(value: $model.stride, in: 1...20, label: {
+                                        Text("\(model.stride) \(model.stride == 1 ? "page" : "pages")")
+                                            .frame(minWidth: 55, alignment: .leading)
+                                    })
+                                    .help("Pages per file. Press 1–9 to set it from the keyboard")
+
+                                    Button("Apply to All") { model.applyStride() }
+                                        .buttonStyle(.bordered)
+                                        .help("Split the whole PDF by this stride, clearing any manual adjustments")
+                                        .lineLimit(1)
+
+                                    Button("Re-stride from Here (R)") { model.restrideFromCurrentPage() }
+                                        .buttonStyle(.bordered)
+                                        .disabled(model.currentPage == 0 || model.currentPage >= model.totalPages - 1)
+                                        .help("Apply this stride from the current page to the end, keeping all earlier splits intact")
+                                        .lineLimit(1)
+                                }
+
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("**Stride** is the number of pages per output file. Press **Apply** to place split markers every N pages automatically.")
+                                    Text("**Stride** is the number of pages per output file. Press **1–9** to set it, then **Apply to All** to place split markers every N pages automatically.")
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                     Text("Then navigate with ← → and press **Space** to fine-tune. Pressing Space in the *middle* of a file adds a split there. Pressing Space at the *start* of a file (highlighted in orange) removes that split and merges the file with the one above.")
                                         .font(.caption)
                                         .foregroundColor(.secondary)
-                                    Text("If one part is shorter than the rest (e.g. a 3-page piccolo part in a 4-page-stride set), navigate to where the next part *should* start and press **R** to re-apply the stride from that page to the end, keeping all earlier splits intact.")
+                                    Text("If the parts change length (e.g. a 3-page piccolo part in a 4-page set), go to where the next part *should* start, press its number of pages, then **R** to apply that stride from there to the end, keeping all earlier splits intact.")
                                         .font(.caption)
                                         .foregroundColor(.secondary)
                                 }
@@ -440,58 +454,12 @@ struct SplitView: View {
                                 }
                             }
 
-                            ScrollView {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    // Built once per redraw, not once per card.
-                                    let mapping = model.pageToFileMapping
-                                    ForEach(0..<model.numberOfFiles, id: \.self) { fileIndex in
-                                        let filePageCount = fileIndex < model.fileSizes.count ? model.fileSizes[fileIndex] : 0
-                                        let canFix  = filePageCount >= 4 && filePageCount % 4 == 0
-                                        let canRedo = model.lastBookletOrder?.n == filePageCount && canFix
-                                        let bookletFixAction: (() -> Void)? = canFix ? {
-                                            let pages = model.pagesForFile(fileIndex)
-                                            guard let doc = model.document else { return }
-                                            bookletFixRequest = BookletFixRequest(
-                                                fileIndex: fileIndex,
-                                                pages: pages,
-                                                document: doc
-                                            )
-                                        } : nil
-                                        let bookletRedoAction: (() -> Void)? = canRedo ? {
-                                            guard let last = model.lastBookletOrder else { return }
-                                            let pages = model.pagesForFile(fileIndex)
-                                            applyBookletOrder(pages: pages, order: last.order)
-                                        } : nil
-                                        FilePreviewCard(
-                                            fileIndex: fileIndex,
-                                            pageToFileMapping: mapping,
-                                            totalPages: model.totalPages,
-                                            baseFileName: model.baseFileName,
-                                            customFileNames: model.customFileNames,
-                                            currentPage: model.currentPage,
-                                            isFullySkipped: model.isFileFullySkipped(fileIndex),
-                                            isPartiallySkipped: model.isFilePartiallySkipped(fileIndex),
-                                            skippedPages: model.skippedPages,
-                                            isSelected: model.selectedFileIndices.contains(fileIndex),
-                                            // Both of these take focus back to the page
-                                            // navigator. Clicking a card used to leave focus
-                                            // wherever it landed, so ← → stopped paging until
-                                            // you clicked the preview — the tap handler there
-                                            // has always done this.
-                                            onNavigate: { pageIndex in
-                                                model.currentPage = pageIndex
-                                                isViewFocused = true
-                                            },
-                                            onSelect: { isCmd, isShift in
-                                                model.selectFile(fileIndex, command: isCmd, shift: isShift)
-                                                isViewFocused = true
-                                            },
-                                            onFixBookletOrder: bookletFixAction,
-                                            onRedoBookletOrder: bookletRedoAction
-                                        )
-                                    }
-                                }
-                            }
+                            SplitOutputFilesList(
+                                model: model,
+                                onFixBookletOrder: { bookletFixRequest = $0 },
+                                onRepeatBookletOrder: { applyBookletOrder(pages: $0, order: $1) },
+                                onUse: { isViewFocused = true }
+                            )
 
                             // Action button
                             HStack {
@@ -545,6 +513,12 @@ struct SplitView: View {
                             // R — re-apply stride from the current page to the end
                             if press.characters == "r" || press.characters == "R" {
                                 afterViewUpdate { model.restrideFromCurrentPage() }
+                                return .handled
+                            }
+                            // 1–9 — the stride, ready for R
+                            if press.modifiers.isDisjoint(with: [.command, .option, .control]),
+                               let stride = SplitModel.stride(forKey: press.characters) {
+                                afterViewUpdate { model.stride = stride }
                                 return .handled
                             }
                             return .ignored
@@ -721,14 +695,14 @@ struct SplitView: View {
     /// The stamp to show on the Step 1 preview — only when the page on screen is one that
     /// will actually be stamped, so the preview doesn't promise a stamp that never arrives.
     /// A page that's being skipped isn't written at all, so it gets nothing either.
-    private var previewStamp: Stamp? {
-        guard let job = activeStampJob, !model.skippedPages.contains(model.currentPage) else { return nil }
+    private func previewStamp(on page: Int) -> Stamp? {
+        guard let job = activeStampJob, !model.skippedPages.contains(page) else { return nil }
         switch job.scope {
         case .everyPage:
             return job.stamp
         case .firstPageOfEachPart:
             // Page 0 starts the first file; every split marker starts another.
-            let startsAPart = model.currentPage == 0 || model.splitMarkers.contains(model.currentPage)
+            let startsAPart = page == 0 || model.splitMarkers.contains(page)
             return startsAPart ? job.stamp : nil
         }
     }
@@ -1372,6 +1346,83 @@ private struct BookletThumbnailCell: View {
     }
 }
 
+// MARK: - Output Files List
+/// Step 1's list of the files the split will make. It scrolls to keep the file you're on in
+/// view as you move through the pages.
+struct SplitOutputFilesList: View {
+    @ObservedObject var model: SplitModel
+    let onFixBookletOrder: (BookletFixRequest) -> Void
+    /// Applies the last booklet order to these pages.
+    let onRepeatBookletOrder: (_ pages: [Int], _ order: [Int]) -> Void
+    /// A card was clicked. Step 1 takes the keyboard back for the page navigator: clicking a
+    /// card used to leave it wherever it landed, so ← → stopped paging until you clicked the
+    /// preview.
+    let onUse: () -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    // Built once per redraw, not once per card.
+                    let mapping = model.pageToFileMapping
+                    ForEach(0..<model.numberOfFiles, id: \.self) { fileIndex in
+                        card(fileIndex, mapping: mapping).id(fileIndex)
+                    }
+                }
+            }
+            .onAppear { showCurrentFile(in: proxy) }
+            .onChange(of: model.currentPage) { showCurrentFile(in: proxy) }
+            .onChange(of: model.currentFileIndex) { showCurrentFile(in: proxy) }
+        }
+    }
+
+    /// Scrolls just far enough to show the current page's file; one already in view stays put,
+    /// so clicking a card never moves it. Waits for the update, as a split just added has no
+    /// card to scroll to yet. Not animated: with the arrow held down, each step measured from a
+    /// list still moving and it stopped short of the file.
+    private func showCurrentFile(in proxy: ScrollViewProxy) {
+        afterViewUpdate {
+            if let file = model.currentFileIndex { proxy.scrollTo(file) }
+        }
+    }
+
+    private func card(_ fileIndex: Int, mapping: [Int: Int]) -> some View {
+        let pageCount = fileIndex < model.fileSizes.count ? model.fileSizes[fileIndex] : 0
+        let canFix = pageCount >= 4 && pageCount % 4 == 0
+        let canRepeat = canFix && model.lastBookletOrder?.n == pageCount
+        let fix: (() -> Void)? = canFix ? {
+            guard let doc = model.document else { return }
+            onFixBookletOrder(BookletFixRequest(fileIndex: fileIndex, pages: model.pagesForFile(fileIndex), document: doc))
+        } : nil
+        let repeatLast: (() -> Void)? = canRepeat ? {
+            guard let last = model.lastBookletOrder else { return }
+            onRepeatBookletOrder(model.pagesForFile(fileIndex), last.order)
+        } : nil
+        return FilePreviewCard(
+            fileIndex: fileIndex,
+            pageToFileMapping: mapping,
+            totalPages: model.totalPages,
+            baseFileName: model.baseFileName,
+            customFileNames: model.customFileNames,
+            currentPage: model.currentPage,
+            isFullySkipped: model.isFileFullySkipped(fileIndex),
+            isPartiallySkipped: model.isFilePartiallySkipped(fileIndex),
+            skippedPages: model.skippedPages,
+            isSelected: model.selectedFileIndices.contains(fileIndex),
+            onNavigate: { pageIndex in
+                model.currentPage = pageIndex
+                onUse()
+            },
+            onSelect: { isCmd, isShift in
+                model.selectFile(fileIndex, command: isCmd, shift: isShift)
+                onUse()
+            },
+            onFixBookletOrder: fix,
+            onRedoBookletOrder: repeatLast
+        )
+    }
+}
+
 // MARK: - Split Controls Section
 struct SplitControlsSection: View {
     @Binding var currentPage: Int
@@ -1384,7 +1435,6 @@ struct SplitControlsSection: View {
     let onSkipCurrentFile: () -> Void
     let onSkipCurrentPage: () -> Void
     let onSwapWithNext: () -> Void
-    let onRestride: () -> Void
 
     /// Returns which file index the current page belongs to, and the size of that file.
     private var currentFileInfo: (fileIndex: Int, fileStart: Int, fileSize: Int)? {
@@ -1495,7 +1545,7 @@ struct SplitControlsSection: View {
             Divider()
                 .padding(.horizontal)
 
-            // ── Row 2: Split marker (left) + Re-stride (right) ────────────
+            // ── Row 2: Split marker ───────────────────────────────────────
             HStack(spacing: 8) {
                 Button(action: onToggleMarker) {
                     if splitMarkers.contains(currentPage) {
@@ -1509,14 +1559,6 @@ struct SplitControlsSection: View {
                 .lineLimit(1)
 
                 Spacer()
-
-                Button(action: onRestride) {
-                    Label("Re-stride from Here (R)", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.bordered)
-                .disabled(currentPage == 0 || currentPage >= totalPages - 1)
-                .help("Re-apply the current stride from this page to the end, keeping all earlier splits intact")
-                .lineLimit(1)
             }
             .padding(.horizontal)
 

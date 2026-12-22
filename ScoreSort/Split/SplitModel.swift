@@ -445,7 +445,7 @@ final class SplitModel: ObservableObject {
         selectedFileIndices = []
     }
 
-    /// Apply: a split every `stride` pages, from scratch.
+    /// Apply to All: a split every `stride` pages, from scratch.
     func applyStride() {
         pushUndo()
         fileSizes = splitSizes(totalPages: totalPages, stride: stride)
@@ -592,6 +592,25 @@ final class SplitModel: ObservableObject {
             currentPage -= 1
         }
         if let fi = currentFileIndex { selectedFileIndices = [fi] }
+    }
+
+    /// The pages the arrow keys would go to from here, likeliest first: the next, the previous,
+    /// the next and previous files' first pages (↓ ↑), then the one after next.
+    var likelyNextPages: [Int] {
+        let starts = [0] + splitMarkers.sorted()
+        let candidates = [currentPage + 1, currentPage - 1,
+                          starts.first { $0 > currentPage }, starts.last { $0 < currentPage }, currentPage + 2]
+        var pages: [Int] = []
+        for case let page? in candidates where (0..<totalPages).contains(page) && !pages.contains(page) {
+            pages.append(page)
+        }
+        return pages
+    }
+
+    /// The stride a key sets: 1–9, or nil for any other key.
+    static func stride(forKey characters: String) -> Int? {
+        guard characters.count == 1, let n = Int(characters), (1...9).contains(n) else { return nil }
+        return n
     }
 
     /// → (⌘→ to the last page). The selection follows the page.

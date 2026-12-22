@@ -90,6 +90,6 @@ Three layers, for drag performance:
 | Stamp tab | `StampView.write(_:job:)` | page 0 of each file |
 | CLI `stamp` | `CombineCommands` → `applyingStamp` | page 0 of each file |
 
-**Split's preview** — `PDFPageView` takes an optional `stamp` and composites it into the image it already renders. `SplitView.previewStamp` supplies it only for pages that will really be stamped (every page, or page 0 and the pages at `splitMarkers`) and never for a skipped page. The stamp is static there, so there's no `Canvas` layer.
+**Split's preview** — `PDFPageView` takes an optional `stamp` and composites it into the image it already renders. `SplitView.previewStamp(on:)` supplies it only for pages that will really be stamped (every page, or page 0 and the pages at `splitMarkers`) and never for a skipped page. The stamp is static there, so there's no `Canvas` layer.
 
 **The Rotate tab is deliberately excluded**: it works in rotation metadata, which flattening would bake in.
