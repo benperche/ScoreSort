@@ -219,6 +219,14 @@ class CombineMenuState: ObservableObject {
 }
 
 // MARK: - File Commands (contextual Open / Save / Preview / Clear for the active tab)
+/// The text being typed in when a menu item was chosen from the keyboard, nil if it was
+/// clicked or nothing is being typed. A menu shortcut takes its keys from text fields, so
+/// ⌘⌫ would otherwise clear the whole job from the middle of naming a part.
+func textEditedByShortcut(event: NSEvent?, responder: NSResponder?) -> NSTextView? {
+    guard event?.type == .keyDown, let text = responder as? NSTextView, text.isEditable else { return nil }
+    return text
+}
+
 struct FileCommands: Commands {
     @ObservedObject var appState: AppState
     @ObservedObject var commands: TabCommands
@@ -242,7 +250,14 @@ struct FileCommands: Commands {
 
             Divider()
 
-            Button(commands.slice.clearTitle) { commands.slice.clear?() }
+            Button(commands.slice.clearTitle) {
+                // Typing a name, ⌘⌫ deletes back to the start of the line, as in any Mac app.
+                if let text = textEditedByShortcut(event: NSApp.currentEvent, responder: NSApp.keyWindow?.firstResponder) {
+                    text.deleteToBeginningOfLine(nil)
+                } else {
+                    commands.slice.clear?()
+                }
+            }
                 .keyboardShortcut(.delete, modifiers: .command)
                 .disabled(commands.slice.clear == nil)
         }

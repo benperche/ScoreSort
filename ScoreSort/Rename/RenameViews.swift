@@ -17,7 +17,14 @@ import Combine
 /// Hosts both panels side-by-side inside the "Rename Files" tab.
 struct RenamerView: View {
     @EnvironmentObject private var renamerManager: RenamerManager
-    @State private var bulkHasFiles: Bool = false
+    @State private var bulkHasFiles: Bool
+    private let bulkStart: BulkRenameStart
+
+    /// `bulkStart` puts files in Bulk Part Rename from the start (tests).
+    init(bulkStart: BulkRenameStart = BulkRenameStart()) {
+        self.bulkStart = bulkStart
+        _bulkHasFiles = State(initialValue: !bulkStart.files.isEmpty)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -31,7 +38,7 @@ struct RenamerView: View {
                 }
             }
             if !renamerManager.hasContent {
-                BulkRenameView(hasFiles: $bulkHasFiles)
+                BulkRenameView(hasFiles: $bulkHasFiles, start: bulkStart)
             }
         }
     }
@@ -1249,16 +1256,35 @@ struct ManualAssignmentView: View {
 /// then renames all files in place.
 private enum BulkStage { case base, prefix, summary }
 
+/// What Bulk Part Rename opens with: nothing, except in tests.
+struct BulkRenameStart {
+    var files: [URL] = []
+    var baseName = ""
+    /// Where renames are recorded for Undo Rename.
+    var journal: URL? = RenameJournal.defaultURL
+}
+
 struct BulkRenameView: View {
+    @EnvironmentObject private var appState: AppState
 
     // ── Parent binding so RenamerView can react to file load/clear ────────
     @Binding var hasFiles: Bool
+    private let journal: URL?
+
+    init(hasFiles: Binding<Bool>, start: BulkRenameStart = BulkRenameStart()) {
+        _hasFiles = hasFiles
+        journal = start.journal
+        _loadedFiles = State(initialValue: start.files.compactMap { url in
+            PDFDocument(url: url).map { (url: url, document: $0) }
+        })
+        _baseFileName = State(initialValue: start.baseName)
+    }
 
     // ── Loaded files ──────────────────────────────────────────────────────
-    @State private var loadedFiles: [(url: URL, document: PDFDocument)] = []
+    @State private var loadedFiles: [(url: URL, document: PDFDocument)]
 
     // ── Naming state ──────────────────────────────────────────────────────
-    @State private var baseFileName: String = ""
+    @State private var baseFileName: String
     @State private var suffixes: [Int: String] = [:]
     @State private var previewOffset: CGPoint = .zero
     @FocusState private var focusedField: Int?
@@ -1321,6 +1347,50 @@ struct BulkRenameView: View {
     // ── Body ──────────────────────────────────────────────────────────────
     var body: some View {
         stageBody
+            .onAppear { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: appState.selectedTab)     { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: loadedFiles.map(\.url))   { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: bulkStage)                { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: canRename)                { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: prefixEnabled)            { DispatchQueue.main.async { syncTabCommands() } }
+    }
+
+    // ── Menu bar ──────────────────────────────────────────────────────────
+    /// The menus while this panel has files. The Score Order Sorter is off screen then, and
+    /// publishes its own again when it comes back.
+    private func syncTabCommands() {
+        guard appState.selectedTab == 1, !loadedFiles.isEmpty else { return }
+        var slice = TabSlice()
+        slice.openTitle    = "Choose Files or Folder\u{2026}"
+        slice.open         = { selectFiles() }
+        slice.clearTitle   = bulkStage == .summary ? "Start Over" : "Clear Files"
+        slice.clear        = { startOver() }
+        slice.primaryTitle = prefixEnabled ? "Continue to Prefix Order" : "Rename Files"
+        slice.primarySave  = bulkStage == .base && canRename ? { executeRename() } : nil
+        if bulkStage == .prefix {
+            slice.tabActions.append(MenuAction(title: "Back to Naming", perform: { bulkStage = .base }))
+        }
+        slice.tabActions.append(MenuAction(title: "Undo Last Rename\u{2026}", isEnabled: canUndoLastRename(journalAt: journal),
+                                           perform: { undoRename() }))
+        let folder = loadedFiles.first?.url.deletingLastPathComponent()
+        slice.tabActions.append(MenuAction(title: "Show in Finder", key: KeyEquivalent("f"), modifiers: [.command, .shift],
+                                           isEnabled: folder != nil, perform: { revealInFinder(folder) }))
+        appState.tabCommands.slice = slice
+    }
+
+    private func startOver() {
+        bulkStage = .base
+        clearFiles()
+    }
+
+    /// Undo Rename from the done screen or the Actions menu. Files loaded here that the undo
+    /// has just renamed are cleared; others keep the names typed for them.
+    private func undoRename() {
+        guard confirmAndUndoLastRename() else { return }
+        if bulkStage == .summary || loadedFiles.contains(where: { !FileManager.default.fileExists(atPath: $0.url.path) }) {
+            startOver()
+        }
+        DispatchQueue.main.async { syncTabCommands() }
     }
 
     @ViewBuilder private var stageBody: some View {
@@ -1329,15 +1399,8 @@ struct BulkRenameView: View {
             RenameSummaryView(
                 finalNames: summaryNames,
                 outputFolderURL: nil,
-                onStartOver: {
-                    bulkStage = .base
-                    clearFiles()
-                },
-                onUndo: {
-                    guard confirmAndUndoLastRename() else { return }
-                    bulkStage = .base
-                    clearFiles()
-                }
+                onStartOver: { startOver() },
+                onUndo: { undoRename() }
             )
             // Drop a new folder/files here to restart without clicking Start Over.
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in handleRestartDrop(providers) }
@@ -1572,6 +1635,9 @@ struct BulkRenameView: View {
         panel.message = "Choose a folder containing PDFs, or select individual PDF files"
         beginPanelSheet(panel) { response in
             guard response == .OK else { return }
+            // Chosen from the menu with a job under way or done: start afresh.
+            baseFileName = ""
+            bulkStage = .base
             var isDir: ObjCBool = false
             if panel.urls.count == 1,
                FileManager.default.fileExists(atPath: panel.urls[0].path, isDirectory: &isDir),
@@ -1717,7 +1783,8 @@ struct BulkRenameView: View {
                     errors.append("\(item.url.lastPathComponent): \(e.localizedDescription)")
                 }
             }
-            recordRenames(moved, createdFolders: createdFolders)   // so Undo Rename can put them back
+            recordRenames(moved, createdFolders: createdFolders, journalAt: journal)   // so Undo Rename can put them back
+            DispatchQueue.main.async { syncTabCommands() }
 
             if errors.isEmpty {
                 summaryNames = finalNames
@@ -1804,7 +1871,8 @@ struct BulkRenameView: View {
                 errors.append("\(item.proposedName): \(e.localizedDescription)")
             }
         }
-        recordRenames(moved, createdFolders: createdFolders)   // so Undo Rename can put them back
+        recordRenames(moved, createdFolders: createdFolders, journalAt: journal)   // so Undo Rename can put them back
+        DispatchQueue.main.async { syncTabCommands() }
 
         if errors.isEmpty {
             summaryNames = finalNames
