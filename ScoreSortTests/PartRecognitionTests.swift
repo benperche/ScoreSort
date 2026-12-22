@@ -142,6 +142,22 @@ struct PartRecognitionRobustnessTests {
         #expect(readParts([labels, []], order: band).pageNames == ["Score", nil])
     }
 
+    @Test("a percussion part listing what it plays isn't a score; a score with percussion still is")
+    func percussionPart() {
+        let matcher = InstrumentMatcher(order: band)
+        let mallets = [line("Mallet Percussion", y: 0.05, h: 0.02), line("Bells", y: 0.09, h: 0.012),
+                       line("Xylophone", y: 0.11, h: 0.012), line("Vibraphone", y: 0.13, h: 0.012)]
+        #expect(!looksLikeScorePage(mallets, matcher: matcher))
+        #expect(readParts([mallets, []], order: band).pageNames == ["Mallet Percussion", nil])
+
+        let drums = [line("Percussion 1", y: 0.05, h: 0.02), line("Snare Drum", y: 0.12, h: 0.012),
+                     line("Crash Cymbals", y: 0.15, h: 0.012), line("Timpani", y: 0.18, h: 0.012)]
+        #expect(readParts([drums, []], order: band).pageNames == ["Percussion 1", nil])
+
+        let score = [line("Trumpet", y: 0.1, h: 0.012), line("Piano", y: 0.15, h: 0.012), line("Drums", y: 0.2, h: 0.012)]
+        #expect(looksLikeScorePage(score, matcher: matcher))
+    }
+
     /// A part's first page: its name, the title and the composer as read.
     private func firstPage(_ part: String, title: String = "EBONY CONCERTO") -> [RecognizedLine] {
         [line(part, y: 0.09, h: 0.025), line(title, x: 0.4, y: 0.17, h: 0.04), line("I. STRAVINSKY", x: 0.7, y: 0.11, h: 0.03)]

@@ -278,15 +278,26 @@ nonisolated func isInstrumentChangeLine(_ text: String) -> Bool {
     return words.count >= 2 && ["change", "switch", "chg"].contains(first) && words[1] == "to"
 }
 
+/// Words that make an instrument percussion, for `looksLikeScorePage`.
+private nonisolated let percussionWords: Set<String> = [
+    "timpani", "percussion", "aux", "auxiliary", "mallet", "mallets", "bells", "chimes", "glockenspiel",
+    "glock", "xylophone", "xylo", "vibraphone", "vibes", "marimba", "drum", "drums", "drumset", "drumkit",
+    "cymbal", "cymbals", "tambourine", "triangle", "gong", "tam",
+]
+
 /// True for a page that is a score rather than a part: three or more different instruments
-/// named in the area read (a score labels its staves down the left edge).
+/// named in the area read (a score labels its staves down the left edge). All percussion counts
+/// as one: a percussion part lists what it plays ("Mallet Percussion: Bells, Xylophone,
+/// Vibraphone"), which isn't a score.
 nonisolated func looksLikeScorePage(_ lines: [RecognizedLine], matcher: InstrumentMatcher) -> Bool {
     var instruments = Set<String>()
     for line in lines where line.confidence >= 0.3 {
         let words = normalisedPartText(line.text).split(separator: " ")
         guard !words.isEmpty, words.count <= 5, !isBracketedLine(line.text),
               let m = matcher.match(line.text, forgiving: line.confidence >= 0.5) else { continue }
-        instruments.insert(instrumentIdentityKey(m.instrument))
+        let isPercussion = normalisedPartText(m.instrument).split(separator: " ")
+            .contains { percussionWords.contains(String($0)) }
+        instruments.insert(isPercussion ? "percussion" : instrumentIdentityKey(m.instrument))
         if instruments.count >= 3 { return true }
     }
     return false
