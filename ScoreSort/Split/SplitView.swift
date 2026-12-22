@@ -509,41 +509,42 @@ struct SplitView: View {
                     }
                     .onKeyPress { press in
                         guard appState.selectedTab == 2 else { return .ignored }   // Split tab only
+                        // Every change waits for `afterViewUpdate`: the model is published.
                         switch press.key {
                         case .leftArrow:
                             // The selection follows whichever file the page lands in.
-                            model.goToPreviousPage(toFirst: press.modifiers.contains(.command))
+                            afterViewUpdate { model.goToPreviousPage(toFirst: press.modifiers.contains(.command)) }
                             return .handled
                         case .rightArrow:
-                            model.goToNextPage(toLast: press.modifiers.contains(.command))
+                            afterViewUpdate { model.goToNextPage(toLast: press.modifiers.contains(.command)) }
                             return .handled
                         case .downArrow:
-                            model.goToNextFile(extendingSelection: press.modifiers.contains(.shift))
+                            afterViewUpdate { model.goToNextFile(extendingSelection: press.modifiers.contains(.shift)) }
                             return .handled
                         case .upArrow:
-                            model.goToPreviousFile(extendingSelection: press.modifiers.contains(.shift))
+                            afterViewUpdate { model.goToPreviousFile(extendingSelection: press.modifiers.contains(.shift)) }
                             return .handled
                         case .space:
-                            if model.currentPage > 0 {
-                                model.toggleSplitAt(page: model.currentPage)
+                            afterViewUpdate {
+                                if model.currentPage > 0 { model.toggleSplitAt(page: model.currentPage) }
                             }
                             return .handled
                         case .return:
                             // Advance to naming (same gate as the "Next: Name Files" button).
                             if model.canContinueToNaming {
-                                splitStage = .naming
+                                afterViewUpdate { splitStage = .naming }
                                 return .handled
                             }
                             return .ignored
                         default:
                             // S — swap current page with the next one
                             if press.characters == "s" || press.characters == "S" {
-                                model.swapCurrentPageWithNext()
+                                afterViewUpdate { model.swapCurrentPageWithNext() }
                                 return .handled
                             }
                             // R — re-apply stride from the current page to the end
                             if press.characters == "r" || press.characters == "R" {
-                                model.restrideFromCurrentPage()
+                                afterViewUpdate { model.restrideFromCurrentPage() }
                                 return .handled
                             }
                             return .ignored

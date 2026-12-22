@@ -49,6 +49,14 @@ extension Binding {
     }
 }
 
+/// Runs `work` once the current view update is over. SwiftUI calls `onKeyPress` handlers inside
+/// an update, so a key that changes an `@Published` property there logs "Publishing changes from
+/// within view updates is not allowed", once per property. Decide `.handled` or `.ignored`
+/// straight away and make the change in here.
+func afterViewUpdate(_ work: @escaping () -> Void) {
+    DispatchQueue.main.async { work() }
+}
+
 /// Convenience wrapper so call sites don't repeat the NSAlert boilerplate. Every alert is
 /// noted for Report a Problem (`DiagnosticLog`, names hidden).
 func showNSAlert(title: String, message: String, isError: Bool) {

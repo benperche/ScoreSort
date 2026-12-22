@@ -517,7 +517,7 @@ struct CombineView: View {
                             selectAll()
                             return .handled
                         case KeyEquivalent("c") where press.modifiers == []:
-                            if canGroup { groupSelected(); return .handled }
+                            if canGroup { afterViewUpdate { groupSelected() }; return .handled }
                             return .ignored
                         case KeyEquivalent(" ") where press.modifiers == []:
                             return openQuickLook() ? .handled : .ignored

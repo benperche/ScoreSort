@@ -892,30 +892,36 @@ struct SplitFileNamingRow: View {
                         // to the field so Tab/Return can advance without an extra keypress.
                         .onKeyPress(.downArrow) {
                             guard !suggestions.isEmpty else { return .ignored }
-                            if selectedSuggestionIndex == nil {
-                                committedTypedText = suffix   // remember what was typed
+                            // `suffix` is published (the model's names), so these wait.
+                            afterViewUpdate {
+                                guard !suggestions.isEmpty else { return }
+                                if selectedSuggestionIndex == nil {
+                                    committedTypedText = suffix   // remember what was typed
+                                }
+                                let newIdx = min((selectedSuggestionIndex ?? -1) + 1,
+                                                suggestions.count - 1)
+                                selectedSuggestionIndex = newIdx
+                                suffix = suggestions[newIdx]
                             }
-                            let newIdx = min((selectedSuggestionIndex ?? -1) + 1,
-                                            suggestions.count - 1)
-                            selectedSuggestionIndex = newIdx
-                            suffix = suggestions[newIdx]
                             return .handled
                         }
                         .onKeyPress(.upArrow) {
-                            if let idx = selectedSuggestionIndex, idx > 0 {
-                                selectedSuggestionIndex = idx - 1
-                                suffix = suggestions[idx - 1]
-                            } else {
-                                // Arrowed back above the list — restore what the user typed
-                                selectedSuggestionIndex = nil
-                                suffix = committedTypedText
+                            afterViewUpdate {
+                                if let idx = selectedSuggestionIndex, idx > 0, idx <= suggestions.count {
+                                    selectedSuggestionIndex = idx - 1
+                                    suffix = suggestions[idx - 1]
+                                } else {
+                                    // Arrowed back above the list — restore what the user typed
+                                    selectedSuggestionIndex = nil
+                                    suffix = committedTypedText
+                                }
                             }
                             return .handled
                         }
                         .onKeyPress(.return) {
                             // Suggestion is already in the field; just clear the dropdown.
                             if selectedSuggestionIndex != nil { selectedSuggestionIndex = nil }
-                            if isLastField { onLastTab() }
+                            if isLastField { afterViewUpdate(onLastTab) }
                             else { fieldFocus.wrappedValue = fileIndex + 1 }
                             return .handled
                         }
@@ -925,13 +931,15 @@ struct SplitFileNamingRow: View {
                             // FocusState update in the same event.
                             if selectedSuggestionIndex != nil { selectedSuggestionIndex = nil }
                             guard isLastField else { return .ignored }
-                            onLastTab()
+                            afterViewUpdate(onLastTab)
                             return .handled
                         }
                         .onKeyPress(.escape) {
                             // Cancel: restore what the user had typed before arrowing
-                            selectedSuggestionIndex = nil
-                            suffix = committedTypedText
+                            afterViewUpdate {
+                                selectedSuggestionIndex = nil
+                                suffix = committedTypedText
+                            }
                             return .handled
                         }
                         .onChange(of: suffix) { _, newValue in

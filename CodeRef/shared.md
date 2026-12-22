@@ -112,6 +112,8 @@ No longer the menu bridge. It survives for Combine's in-view keyboard handling: 
 
 **`Unchecked<T>`** — an `@unchecked Sendable` box for capturing PDFKit objects in `@Sendable` closures. Its explicit empty `deinit` works around a Release-mode compiler crash; leave it.
 
+**`afterViewUpdate(_:)`** — runs a change on the next runloop turn. Use it for anything published that an `onKeyPress` handler changes.
+
 **`Binding.deferredCommit()`** — the same binding, committing on the next runloop turn. Use it on a segmented `Picker` bound to an `@Published` property, which otherwise logs "Publishing changes from within view updates".
 
 **`RotationMode`** (`.odd`/`.even`/`.none`) and **`RotationAngle`** (0/90/180/270, `.degrees`) — the Rotate tab's enums.
