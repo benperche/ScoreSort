@@ -181,6 +181,25 @@ struct PartRecognitionRobustnessTests {
         #expect(reading.pageNames[1] == "Clarinet")                // read, but not a new part
     }
 
+    /// Windward Passage: "mf cresc." under page 1's first staff, "p cresc." at the top of other
+    /// parts' second pages, and each of those was split off as a part.
+    @Test("a direction in the first line of music isn't a title, known or not",
+          arguments: ["p cresc.", "sweetly now"])
+    func directionsDontStartParts(direction: String) {
+        let first = { (part: String) in self.firstPage(part, title: "WINDWARD PASSAGE") }
+        let later = { (part: String) in [line(part, x: 0.45, y: 0.04), line(direction, x: 0.5, y: 0.13)] }
+        let pages: [[RecognizedLine]?] = [
+            first("PICCOLO (Opt.)") + [line(direction == "p cresc." ? "mf cresc" : direction, x: 0.65, y: 0.17)],
+            [line("PICCOLO (Opt.)", x: 0.43, y: 0.04)],
+            first("Flute 1"), later("Flute 1"), first("Oboe"), later("Oboe"),
+            first("Bassoon"), later("Bassoon"), first("Bb Clarinet 1"), later("Bb Clarinet 1"), first("Timpani"),
+        ]
+        #expect(readParts(pages, order: band).parts == [
+            SuggestedPart(startPage: 0, name: "Piccolo"), SuggestedPart(startPage: 2, name: "Flute 1"),
+            SuggestedPart(startPage: 4, name: "Oboe"), SuggestedPart(startPage: 6, name: "Bassoon"),
+            SuggestedPart(startPage: 8, name: "Clarinet 1"), SuggestedPart(startPage: 10, name: "Timpani")])
+    }
+
     @Test("a title only on the first page is one part, whatever it names later")
     func oneTitle() {
         let pages: [[RecognizedLine]?] = [firstPage("Alto Sax I"), [], [line("Bb Clarinet", y: 0.12)], []]

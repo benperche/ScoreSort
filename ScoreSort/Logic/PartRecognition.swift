@@ -294,11 +294,11 @@ nonisolated let partNameRightLimit: CGFloat = 0.66
 nonisolated let partNameMinHeight: CGFloat = 0.011
 
 /// True for a line in brackets — a cue ("(Bass Clar.)", "(DRUMS)"), never a part name. A clef
-/// after the name isn't a cue: "Euphonium (T.C.)".
+/// after the name isn't a cue: "Euphonium (T.C.)"; nor is "PICCOLO (Opt.)".
 nonisolated func isBracketedLine(_ text: String) -> Bool {
     let t = text.trimmingCharacters(in: .whitespaces)
     if !t.hasPrefix("("), t.hasSuffix(")"), let open = t.lastIndex(of: "("),
-       ["t c", "tc", "b c", "bc", "treble clef", "bass clef"].contains(normalisedPartText(String(t[open...]))) { return false }
+       ["t c", "tc", "b c", "bc", "treble clef", "bass clef", "opt", "optional"].contains(normalisedPartText(String(t[open...]))) { return false }
     return t.hasPrefix("(") || t.hasPrefix("[") || (t.hasSuffix(")") && t.contains("("))
 }
 
@@ -499,11 +499,20 @@ private nonisolated let tempoWords: [String] = [
     "allegro", "allegretto", "andante", "andantino", "moderato", "adagio", "largo", "lento",
     "presto", "vivo", "vivace", "tempo", "moto", "maestoso", "grave", "rubato", "ritardando",
     "rallentando", "accelerando", "swing", "ballad", "freely", "medium", "tacet", "fine", "coda",
+    "moderately", "crescendo", "decrescendo", "diminuendo",
+]
+
+/// Dynamics and directions printed among the notes ("mf cresc."), which are no title either.
+/// Matched exactly: they're short, and "marc" is one letter from "March".
+private nonisolated let directionWords: Set<String> = [
+    "cresc", "decresc", "dim", "marc", "stacc", "espress", "pizz", "arco", "unis", "div", "soli", "tutti", "simile",
+    "pp", "mp", "mf", "ff", "fff", "ppp", "fp", "sf", "sfz", "sfp", "fz",
 ]
 
 /// True for a line that could be a title, composer or publisher — the lines that mark the
 /// first page of each part: in the top quarter, read confidently, six letters or more and
-/// mostly letters, six words at most, no brackets, no instrument, no tempo or metronome mark.
+/// mostly letters, six words at most, no brackets, no instrument, no tempo or metronome mark,
+/// no dynamics.
 nonisolated func isTitleLikeLine(_ line: RecognizedLine, matcher: InstrumentMatcher) -> Bool {
     let text = normalisedPartText(line.text)
     let letters = text.filter(\.isLetter).count
@@ -514,6 +523,7 @@ nonisolated func isTitleLikeLine(_ line: RecognizedLine, matcher: InstrumentMatc
           !isBracketedLine(line.text), !line.text.contains("="),
           matcher.match(line.text, forgiving: true) == nil else { return false }
     let words = text.split(separator: " ").map(String.init)
+    if words.contains(where: directionWords.contains) { return false }
     return !words.contains { word in
         word.count >= 4 && tempoWords.contains { misreadDistance(word, $0) <= Double($0.count) / 4 }
     }
@@ -522,7 +532,10 @@ nonisolated func isTitleLikeLine(_ line: RecognizedLine, matcher: InstrumentMatc
 /// The pages that start a part because they carry a title found on the PDF's first page
 /// (fuzzily: "EBONY CONCERTO", "EBINY CONCERTA"), in separate runs of pages — not a header
 /// printed on every page (80% or more, with four or more pages), nor a title on two pages in
-/// a row (a score's cover and first page).
+/// a row (a score's cover and first page). When several lines qualify (title, composer), the
+/// one on the most pages leads, and another counts only if at least half its pages are ones
+/// already found: a direction in the first line of music ("mf cresc.") turns up on the parts'
+/// *later* pages, and would split them there.
 ///
 /// `.repeated` with those pages; `.onlyFirst` when the first page has a title no other page
 /// repeats — one part, whatever instruments it names later (a sax part's "Bb Clarinet" where
@@ -554,7 +567,7 @@ nonisolated func titlePages(_ pages: [[RecognizedLine]?], matcher: InstrumentMat
     let firstReadable = pages.firstIndex { $0 != nil }
     var starts = Set<Int>()
     var firstHasTitle = false
-    for cluster in clusters {
+    for cluster in clusters.sorted(by: { $0.pages.count > $1.pages.count }) {
         let runs = 1 + zip(cluster.pages, cluster.pages.dropFirst()).filter { $1 != $0 + 1 }.count
         let everywhere = readable >= 4 && Double(cluster.pages.count) >= 0.8 * Double(readable)
         if everywhere { continue }
@@ -562,7 +575,8 @@ nonisolated func titlePages(_ pages: [[RecognizedLine]?], matcher: InstrumentMat
         // isn't on it ("HARMON" over a muted passage) is a direction, not the title.
         guard cluster.pages.first == firstReadable else { continue }
         firstHasTitle = true
-        if runs >= 2 { starts.formUnion(cluster.pages) }
+        let elsewhere = cluster.pages.filter { !starts.contains($0) }.count
+        if runs >= 2, starts.isEmpty || elsewhere * 2 <= cluster.pages.count { starts.formUnion(cluster.pages) }
     }
     if !starts.isEmpty { return .repeated(starts) }
     return firstHasTitle ? .onlyFirst : .none
