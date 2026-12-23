@@ -24,9 +24,9 @@ Corrects pages that came out of the scanner sideways or upside down, by changing
 
 ## Keys and menus
 
-`.onKeyPress` on the whole tab (`.focusable()`, gated on `selectedTab == 3` and a loaded PDF): ← / → previous/next page, ⌘← / ⌘→ first/last, **`,`** rotate this page left, **`.`** rotate it right. The same navigation keys as Split Step 1 and the Stamp preview.
+`.onKeyPress` on the whole tab (`.focusable()`, gated on `selectedTab == 3` and a loaded PDF): ← / → previous/next page, ⌘← / ⌘→ first/last, **`,`** rotate this page left, **`.`** rotate it right. The Actions menu has ⌘L / ⌘R for the same, as Preview does; the bare keys can't be menu shortcuts, which would take them from text fields. The same navigation keys as Split Step 1 and the Stamp preview.
 
-Menu slice: Choose PDF… (⌘O), Save Rotated PDF (⌘S), Clear File (⌘⌫); Actions: Rotate Left, Rotate Right, Show in Finder (⇧⌘F, the source file). See [shared.md](shared.md#the-tabcommands--tabslice--menuaction-bridge).
+Menu slice: Choose PDF… (⌘O), Save Rotated PDF (⌘S), Clear File (⌘⌫); Actions: Rotate Left (⌘L), Rotate Right (⌘R), Show in Finder (⇧⌘F, the source file). See [shared.md](shared.md#the-tabcommands--tabslice--menuaction-bridge).
 
 ## Saving
 

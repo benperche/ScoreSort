@@ -72,7 +72,7 @@ struct ShortcutsHelpView: View {
                 shortcutSection("Rotate Pages") {
                     shortcutRow("← / →", "Previous / next page")
                     shortcutRow("⌘← / ⌘→", "First / last page")
-                    shortcutRow(", / .", "Rotate current page left / right")
+                    shortcutRow(", / .", "Rotate current page left / right (also ⌘L / ⌘R)")
                 }
 
                 shortcutSection("Stamp") {

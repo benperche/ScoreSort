@@ -243,8 +243,10 @@ struct RotateView: View {
         // what's possible rather than collapsing to nothing in the empty state.
         let revealTarget = pdfManager.sourceURL
         slice.tabActions = [
-            MenuAction(title: "Rotate Left",  isEnabled: loaded, perform: { rotateCurrentPageLeft() }),
-            MenuAction(title: "Rotate Right", isEnabled: loaded, perform: { rotateCurrentPageRight() }),
+            // As in Preview. The bare , and . stay in onKeyPress: a menu shortcut would take
+            // them from text fields (Settings, the save panel).
+            MenuAction(title: "Rotate Left",  key: KeyEquivalent("l"), modifiers: .command, isEnabled: loaded, perform: { rotateCurrentPageLeft() }),
+            MenuAction(title: "Rotate Right", key: KeyEquivalent("r"), modifiers: .command, isEnabled: loaded, perform: { rotateCurrentPageRight() }),
             MenuAction(title: "Show in Finder", key: KeyEquivalent("f"), modifiers: [.command, .shift],
                        isEnabled: revealTarget != nil, perform: { revealInFinder(revealTarget) }),
         ]
@@ -346,7 +348,7 @@ struct RotatePreviewSection: View {
                         Image(systemName: "rotate.left").accessibilityLabel("Rotate this page left")
                     }
                     .buttonStyle(.bordered)
-                    .help("Rotate this page 90° counter-clockwise (,)")
+                    .help("Rotate this page 90° counter-clockwise (, or ⌘L)")
 
                     // The middle is always as wide as its longest possible text, so the
                     // rotate buttons either side stay put as the caption changes from
@@ -374,7 +376,7 @@ struct RotatePreviewSection: View {
                         Image(systemName: "rotate.right").accessibilityLabel("Rotate this page right")
                     }
                     .buttonStyle(.bordered)
-                    .help("Rotate this page 90° clockwise (.)")
+                    .help("Rotate this page 90° clockwise (. or ⌘R)")
                 }
 
                 Spacer()
