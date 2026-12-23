@@ -459,6 +459,14 @@ struct ScoreSortApp: App {
     @StateObject private var stampStore = StampStore()
     @StateObject private var updaterViewModel = UpdaterViewModel()
 
+    init() {
+        // Before `RenamerManager` is created (a StateObject is made when the body is first
+        // built): it copies the band order. From applicationDidFinishLaunching this ran too
+        // late, so after every launch Rename and Settings had the built-in band order, and
+        // Save in Settings would have written that over the person's own.
+        InstrumentOrders.setup()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -549,9 +557,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // and terminate the app before the main window ever shows.
     static var mainWindowHasAppeared = false
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        InstrumentOrders.setup()
-    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return AppDelegate.mainWindowHasAppeared
     }

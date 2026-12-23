@@ -512,7 +512,7 @@ struct InstrumentOrders {
         }
     }
 
-    // MARK: - Setup (call once at launch from AppDelegate)
+    // MARK: - Setup (call once at launch, from ScoreSortApp.init, before anything reads an order)
     static func setup() {
         guard let url = fileURL else { return }
         if let notice = prepareFile(at: url) {

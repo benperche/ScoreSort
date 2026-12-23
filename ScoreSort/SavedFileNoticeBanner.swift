@@ -70,8 +70,8 @@ struct SavedFileNoticeBar: ViewModifier {
             }
             content
         }
-        // `InstrumentOrders.setup()` runs from the app delegate, which may be after this
-        // view was first built.
+        // `InstrumentOrders.setup()` runs from `ScoreSortApp.init`, before this view exists; this
+        // is for a notice that comes later.
         .onReceive(NotificationCenter.default.publisher(for: InstrumentOrders.launchNoticeChanged)) { _ in
             orderNotice = InstrumentOrders.launchNotice
         }

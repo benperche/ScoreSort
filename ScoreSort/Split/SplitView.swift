@@ -1607,7 +1607,8 @@ struct SplitControlsSection: View {
                             Text("Page")
                                 .font(.caption)
                                 .foregroundColor(skipMode == .page ? .primary : .secondary)
-                            Toggle("", isOn: Binding(
+                            // Hidden, but VoiceOver reads it.
+                            Toggle("Skip the whole file, not just this page", isOn: Binding(
                                 get: { skipMode == .file },
                                 set: { skipMode = $0 ? .file : .page }
                             ))

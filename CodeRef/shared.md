@@ -7,7 +7,7 @@ The app itself is `ScoreSort/ScoreSortApp.swift` (the scene, `ContentView`, `App
 ```
 ScoreSortEntry (@main, CLI/Entry.swift)   — a command-line verb runs headless; otherwise ScoreSortApp.main()
 ScoreSortApp
-  └── AppDelegate  — InstrumentOrders.setup() on launch; quits on last window close (once the window has appeared)
+  └── AppDelegate  — quits on last window close (once the window has appeared)
   └── WindowGroup  — ContentView            (.defaultSize 940×800; TabView min 1020×700)
         └── ContentView  — ZStack { TabView (tags 0–4), overlays }
               ├── 0: CombineView     ⌘1

@@ -351,7 +351,7 @@ struct BookletScaleField: View {
                 .onExitCommand { text = "\(percent)"; focused = false }
             Text("%")
                 .foregroundColor(.secondary)
-            Stepper("", value: $percent, in: range)
+            Stepper("Page size in the booklet", value: $percent, in: range)
                 .labelsHidden()
         }
         .help("""

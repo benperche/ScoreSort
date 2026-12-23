@@ -1189,6 +1189,7 @@ struct ManualAssignmentView: View {
 
                     Stepper("", value: Binding(get: { selectedNumber },
                                                set: { numberText = String($0) }), in: 0...99)
+                        .accessibilityLabel("Number")
                 }
             }
             .padding(12)
