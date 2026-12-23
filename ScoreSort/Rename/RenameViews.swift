@@ -1285,6 +1285,7 @@ struct BulkRenameView: View {
 
     // ── Naming state ──────────────────────────────────────────────────────
     @State private var baseFileName: String
+    @StateObject private var nameSuggestion = PartNameSuggestion()
     @State private var suffixes: [Int: String] = [:]
     @State private var previewOffset: CGPoint = .zero
     @FocusState private var focusedField: Int?
@@ -1352,6 +1353,7 @@ struct BulkRenameView: View {
             .onChange(of: loadedFiles.map(\.url))   { DispatchQueue.main.async { syncTabCommands() } }
             .onChange(of: bulkStage)                { DispatchQueue.main.async { syncTabCommands() } }
             .onChange(of: canRename)                { DispatchQueue.main.async { syncTabCommands() } }
+            .onChange(of: canSuggestNames)          { DispatchQueue.main.async { syncTabCommands() } }
             .onChange(of: prefixEnabled)            { DispatchQueue.main.async { syncTabCommands() } }
     }
 
@@ -1370,6 +1372,9 @@ struct BulkRenameView: View {
         if bulkStage == .prefix {
             slice.tabActions.append(MenuAction(title: "Back to Naming", perform: { bulkStage = .base }))
         }
+        if bulkStage == .base {
+            slice.tabActions.append(MenuAction(title: "Suggest Names", isEnabled: canSuggestNames, perform: { suggestNames() }))
+        }
         slice.tabActions.append(MenuAction(title: "Undo Last Rename\u{2026}", isEnabled: canUndoLastRename(journalAt: journal),
                                            perform: { undoRename() }))
         let folder = loadedFiles.first?.url.deletingLastPathComponent()
@@ -1381,6 +1386,34 @@ struct BulkRenameView: View {
     private func startOver() {
         bulkStage = .base
         clearFiles()
+    }
+
+    // ── Suggest Names ─────────────────────────────────────────────────────
+    private var blankNames: [Int] {
+        loadedFiles.indices.filter { (suffixes[$0] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
+    private var canSuggestNames: Bool { bulkStage == .base && !blankNames.isEmpty && !nameSuggestion.isReading }
+
+    /// Reads the part names off the pages into the names still blank. A name typed in the
+    /// meantime is kept.
+    private func suggestNames() {
+        guard canSuggestNames else { return }
+        focusedField = nil      // a field being left hands its text back, so leave it before filling
+        let blanks = blankNames, documents = loadedFiles.map(\.document)
+        let order = InstrumentOrders.getOrder(for: prefixEnsembleType)
+        Task {
+            guard let names = await nameSuggestion.names(for: blanks, in: documents, order: order) else { return }
+            let stillBlank = Set(blankNames)
+            suffixes.merge(names.filter { stillBlank.contains($0.key) }) { _, new in new }
+        }
+    }
+
+    /// Takes the suggested names back out, except any changed since.
+    private func undoSuggestedNames(_ names: [Int: String]) {
+        focusedField = nil
+        suffixes = suffixes.filter { names[$0.key] != $0.value }
+        nameSuggestion.reset()
     }
 
     /// Undo Rename from the done screen or the Actions menu. Files loaded here that the undo
@@ -1521,6 +1554,9 @@ struct BulkRenameView: View {
             .background(Color(NSColor.controlBackgroundColor))
 
             Divider()
+
+            SuggestNamesBar(suggestion: nameSuggestion, hasBlankNames: !blankNames.isEmpty,
+                            onSuggest: { suggestNames() }, onUndo: { undoSuggestedNames($0) })
 
             // Per-file naming rows — reuse SplitFileNamingRow directly
             ScrollViewReader { proxy in
@@ -1666,6 +1702,7 @@ struct BulkRenameView: View {
             return (url: url, document: doc)
         }
         suffixes = [:]
+        nameSuggestion.reset()
         previewOffset = .zero
         hasFiles = !loadedFiles.isEmpty
     }
@@ -1674,6 +1711,7 @@ struct BulkRenameView: View {
         loadedFiles = []
         baseFileName = ""
         suffixes = [:]
+        nameSuggestion.reset()
         previewOffset = .zero
         hasFiles = false
     }

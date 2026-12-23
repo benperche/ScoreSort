@@ -78,15 +78,15 @@ A **nil closure disables** its menu item, so a tab says "not available yet" by l
 | Tab | ⌘O | ⌘S | ⌘⌫ | Actions menu |
 |-----|----|----|----|--------------|
 | 0 Combine | Add Files… | Create PDF… | Clear Files | Move Up ⌘↑ · Move Down ⌘↓ · Collate · Add Blank Page · Remove Selected · Select All · Select None · Booklet Page Turns… ⌘T (enabled only in booklet output) · Show in Finder ⇧⌘F. Also supplies `openInPreview`, `print` and `togglePresets`. |
-| 1 Rename | Choose Files or Folder… | Rename Files | Clear Files / **Start Over** on the done screen | Don't Rename Selected · Rescan Folder ⌘R · Skip Folder · Undo Last Rename… · Show in Finder ⇧⌘F (done screen: Rescan Folder · Undo Last Rename… · Show in Finder). **While Bulk Part Rename has files it publishes the slice instead** (the sorter is out of the view tree): Choose Files…, Continue to Prefix Order / Rename Files, Clear Files / Start Over; Back to Naming (prefix step) · Undo Last Rename… · Show in Finder. |
+| 1 Rename | Choose Files or Folder… | Rename Files | Clear Files / **Start Over** on the done screen | Don't Rename Selected · Rescan Folder ⌘R · Skip Folder · Undo Last Rename… · Show in Finder ⇧⌘F (done screen: Rescan Folder · Undo Last Rename… · Show in Finder). **While Bulk Part Rename has files it publishes the slice instead** (the sorter is out of the view tree): Choose Files…, Continue to Prefix Order / Rename Files, Clear Files / Start Over; Suggest Names (naming) / Back to Naming (prefix step) · Undo Last Rename… · Show in Finder. |
 | 2 Split | Choose PDF… | per stage: Continue to Naming / Save Split Files (none on Step 3 or the summary) | Clear File / **Start Over** on the summary | Split: Suggest Splits… · Split Double Pages… · Fix Booklet Order · Swap Page with Next · Use Bookmarks… · Clear All Splits; Naming: Back to Split; Prefix: Back to Naming. Always ends with Show in Finder ⇧⌘F. |
-| 3 Rotate | Choose PDF… | Save Rotated PDF | Clear File | Rotate Left · Rotate Right · Show in Finder ⇧⌘F |
+| 3 Rotate | Choose PDF… | Save Rotated PDF | Clear File | Rotate Left ⌘L · Rotate Right ⌘R · Show in Finder ⇧⌘F |
 | 4 Stamp | Add Files… | Stamp Files… | Clear Files | New Stamp ⌘N · Duplicate Stamp ⌘D · Delete Stamp · Previous Page · Next Page · Show in Finder ⇧⌘F |
 
 Conventions:
 - Actions are **listed even when unusable** (`isEnabled: false`) rather than omitted, so the menu advertises what a tab can do in its empty state.
 - "Show in Finder" calls `revealInFinder(_:)` (selects a file, opens a folder, no-op on nil) on the most relevant target: the output folder on done/summary screens, else the source file or folder.
-- **Menus bind only non-editing modifier shortcuts**: ⌘O/⌘S/⇧⌘P/⌘P/⌘W/⌘⌫/⌥⌘P/⇧⌘F/⌘R/⌘1–5, Combine's ⌘↑/⌘↓/⌘T, Stamp's ⌘N/⌘D and Format's ⌘B/⌘I. Standard-editing keys (⌘A/⌘Z/⌫) and all bare keys stay in the tabs' own handlers. The reason is in [gotchas.md](gotchas.md#menus-and-keyboard).
+- **Menus bind only non-editing modifier shortcuts**: ⌘O/⌘S/⇧⌘P/⌘P/⌘W/⌘⌫/⌥⌘P/⇧⌘F/⌘R/⌘1–5, Combine's ⌘↑/⌘↓/⌘T, Rotate's ⌘L/⌘R, Stamp's ⌘N/⌘D and Format's ⌘B/⌘I. Standard-editing keys (⌘A/⌘Z/⌫) and all bare keys stay in the tabs' own handlers. The reason is in [gotchas.md](gotchas.md#menus-and-keyboard).
 
 ### `CombineMenuState`
 

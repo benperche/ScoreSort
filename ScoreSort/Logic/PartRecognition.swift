@@ -709,6 +709,37 @@ nonisolated func readParts(_ pages: [[RecognizedLine]?], order: [String]) -> Par
     }
 }
 
+/// Each file's part name when every file is one part (Bulk Part Rename), from its first page
+/// or, failing that, its second: a running header there ("Trumpet 3 : 2"), or a score's staves
+/// after a cover. Nil where neither gives one, or the page wasn't read.
+///
+/// The piece's title is on most of the files, so a line on at least half of them (three or
+/// more) is never a part name, nor is a misreading of it. `repeatedLines` won't do here: it
+/// would set aside "Percussion" on three separate parts.
+nonisolated func filePartNames(firstPages: [[RecognizedLine]?], secondPages: [[RecognizedLine]?], order: [String]) -> [String?] {
+    let matcher = InstrumentMatcher(order: order)
+    var counts: [String: Int] = [:]
+    for lines in firstPages {
+        for text in Set((lines ?? []).map { normalisedPartText($0.text) }) where !text.isEmpty { counts[text, default: 0] += 1 }
+    }
+    let titles = counts.filter { $0.value >= 3 && $0.value * 2 >= firstPages.count }.map(\.key)
+    func isTitle(_ text: String) -> Bool {
+        titles.contains { $0 == text || ($0.count >= 6 && misreadDistance($0, text) <= Double($0.count) / 4) }
+    }
+    let headers = runningHeaderNames(secondPages.map { $0.flatMap(runningHeader(in:)) }, matcher: matcher, order: order)
+    return firstPages.enumerated().map { i, lines in
+        if let lines {
+            if looksLikeScorePage(lines, matcher: matcher) { return "Score" }
+            let ignored = Set(lines.map { normalisedPartText($0.text) }.filter(isTitle))
+            if let found = partNameMatch(in: lines, matcher: matcher, ignoring: ignored) {
+                return recognisedPartName(line: found.line.text, match: found.match, order: order)
+            }
+        }
+        guard secondPages.indices.contains(i), let next = secondPages[i] else { return nil }
+        return headers[i] ?? (looksLikeScorePage(next, matcher: matcher) ? "Score" : nil)
+    }
+}
+
 /// Each page's part name, read off the page, or nil — with titles repeated across the pages
 /// set aside. `pages` are the recognised lines of every page.
 nonisolated func pagePartNames(_ pages: [[RecognizedLine]], order: [String]) -> [String?] {

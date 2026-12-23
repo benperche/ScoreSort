@@ -70,6 +70,8 @@ struct SplitView: View {
     @State private var saveProgress: SplitSaveProgress? = nil
     /// Suggest Splits (#17), while its sheet is up.
     @State private var splitSuggestion: SplitSuggestion? = nil
+    /// The bar offering Suggest Splits was put away, for this PDF.
+    @State private var suggestBarDismissed = false
     @FocusState private var isViewFocused: Bool
     @AppStorage("filenameSeparator") private var filenameSeparator: String = " - "
     @AppStorage("prefixEnabled") private var prefixEnabled: Bool = true
@@ -168,7 +170,11 @@ struct SplitView: View {
                     // One sheet at a time: let this one finish dismissing first.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { requestScanSplit() }
                 },
-                onClose: { splitSuggestion = nil }
+                onClose: {
+                    // One part, or nothing readable: no point offering it again.
+                    if suggestion.reading != nil && suggestion.parts == nil { suggestBarDismissed = true }
+                    splitSuggestion = nil
+                }
             )
         }
         .sheet(item: $scanSplitRequest) { request in
@@ -221,6 +227,15 @@ struct SplitView: View {
         }
     }
 
+    private static let suggestSplitsHelp = "Read the part names at the tops of the pages and suggest where each part starts. This happens on your Mac"
+
+    /// Offer Suggest Splits across the top until the PDF is split. Pages that may still be two
+    /// to a sheet need cutting first, so that hint goes before it.
+    private var showsSuggestBar: Bool {
+        model.document != nil && model.totalPages > 1 && model.numberOfFiles == 1
+            && !suggestBarDismissed && !a3HintVisible
+    }
+
     @ViewBuilder
     private var splitStageBody: some View {
         VStack(spacing: 0) {
@@ -243,10 +258,13 @@ struct SplitView: View {
                 Spacer()
 
                 if model.document != nil {
-                    Button(action: { requestSuggestedSplits() }) {
-                        Label("Suggest Splits", systemImage: "text.viewfinder")
+                    // The bar below has the button while nothing is split yet.
+                    if !showsSuggestBar {
+                        Button(action: { requestSuggestedSplits() }) {
+                            Label("Suggest Splits", systemImage: "text.viewfinder")
+                        }
+                        .help(Self.suggestSplitsHelp)
                     }
-                    .help("Read the part names at the tops of the pages and suggest where each part starts")
 
                     StampMenuButton(isEnabled: $stampEnabled, scope: $stampScope)
 
@@ -297,6 +315,16 @@ struct SplitView: View {
                 .padding(.vertical, 6)
                 .background(Color(NSColor.windowBackgroundColor))
                 .overlay(Rectangle().frame(height: 1).foregroundColor(Color.secondary.opacity(0.2)), alignment: .bottom)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
+
+            if showsSuggestBar {
+                SuggestionBar(text: "Several parts in one PDF? ScoreSort can read the part names, find where each part starts, and name them for you.") {
+                    Button("Suggest Splits") { requestSuggestedSplits() }
+                        .buttonStyle(.borderedProminent)
+                        .help(Self.suggestSplitsHelp)
+                    BarDismissButton { withAnimation(.easeInOut(duration: 0.2)) { suggestBarDismissed = true } }
+                }
                 .transition(.move(edge: .top).combined(with: .opacity))
             }
 
@@ -774,6 +802,7 @@ struct SplitView: View {
     private func showNewDocument() {
         isViewFocused = true
         previewOffset = .zero
+        suggestBarDismissed = false
         if splitStage != .split { splitStage = .split }
     }
 

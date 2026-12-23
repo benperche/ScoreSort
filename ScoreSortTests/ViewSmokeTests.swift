@@ -91,6 +91,14 @@ struct ViewSmokeTests {
                                    ensembleType: .constant(.band), onBack: {}, onApply: { _ in }))
     }
 
+    @Test("Suggest Names' bar renders offered and put away")
+    func suggestNamesBar() {
+        let suggestion = PartNameSuggestion()
+        render(SuggestNamesBar(suggestion: suggestion, hasBlankNames: true, onSuggest: {}, onUndo: { _ in }))
+        suggestion.dismiss()
+        render(SuggestNamesBar(suggestion: suggestion, hasBlankNames: true, onSuggest: {}, onUndo: { _ in }))
+    }
+
     @Test("Suggest Splits renders reading, with parts found, and with nothing to suggest")
     func suggestSplitsSheet() {
         let doc = PDFDocument()

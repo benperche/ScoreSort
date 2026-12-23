@@ -434,3 +434,73 @@ struct RunningHeaderTests {
         #expect(addingLines(again, to: kept).map(\.text) == ["Xerxes", "Tuba"])
     }
 }
+
+// MARK: - One part per file (Bulk Part Rename's Suggest Names)
+
+@MainActor
+@Suite("Part recognition: a name for each file")
+struct FilePartNameTests {
+    private let band = InstrumentOrders.defaultOrders["band"]!
+
+    private func page(_ name: String?, title: String = "Trumpet Voluntary") -> [RecognizedLine] {
+        [line(title, x: 0.4, y: 0.03, h: 0.03)] + (name.map { [line($0, y: 0.08)] } ?? [])
+    }
+
+    @Test("the title the files share is never the name, misread or not")
+    func sharedTitle() {
+        let names = filePartNames(firstPages: [page("Flute 1"), page("Clarinet 2"), page(nil), page("Tuba", title: "Trumpet Volumtary"),
+                                               page(nil, title: "Trumpat Voluntary")],
+                                  secondPages: [], order: band)
+        #expect(names == ["Flute 1", "Clarinet 2", nil, "Tuba", nil])
+    }
+
+    @Test("several parts with the same name keep it")
+    func sameName() {
+        let files = ["Flute", "Percussion", "Oboe", "Percussion", "Tuba", "Horn", "Percussion", "Bassoon"].map { page($0) }
+        #expect(filePartNames(firstPages: files, secondPages: [], order: band)
+            == ["Flute", "Percussion", "Oboe", "Percussion", "Tuba", "Horn", "Percussion", "Bassoon"])
+    }
+
+    @Test("a first page without a name is named from its second")
+    func secondPage() {
+        let staves = ["Flute", "Clarinet", "Alto Sax", "Trumpet"].enumerated().map { i, s in line(s, y: 0.1 + CGFloat(i) * 0.05, h: 0.012) }
+        let names = filePartNames(firstPages: [page(nil), page(nil), nil, page("Oboe"), page(nil)],
+                                  secondPages: [[line("Trumpet 3 : 2", y: 0.04)], staves, [line("Horn : 2", y: 0.04)],
+                                                [line("Tuba : 2", y: 0.04)], [line("Bass Clarinet", y: 0.08)]],
+                                  order: band)
+        // The last is a doubling, not a header, so it names nothing.
+        #expect(names == ["Trumpet 3", "Score", "Horn", "Oboe", nil])
+    }
+
+    @Test("Suggest Names answers for the blank files, reading a second page only where it must")
+    func run() async throws {
+        let folder = temporaryFolder("suggestnames")
+        let documents = try ["a", "b", "c"].map { name in
+            let url = folder.appendingPathComponent("\(name).pdf")
+            writeDrawnPDF(pages: 2, size: CGSize(width: 595, height: 842), to: url)
+            return try #require(PDFDocument(url: url))
+        }
+        var reads: [Int] = []
+        let suggestion = PartNameSuggestion(readPages: { pages, _, progress in
+            reads.append(pages.count)
+            progress(pages.count)
+            return reads.count == 1 ? [page("Flute"), page("Oboe"), page(nil)] : [[line("Tuba : 2", y: 0.04)]]
+        })
+        #expect(await suggestion.names(for: [0, 2], in: documents, order: band) == [0: "Flute", 2: "Tuba"])
+        #expect(reads == [3, 1])
+        #expect(suggestion.state == .filled([0: "Flute", 2: "Tuba"], unread: 0))
+
+        // Cancelled part-way: nothing comes back, and it's offered again.
+        var cancelling: PartNameSuggestion!
+        cancelling = PartNameSuggestion(readPages: { pages, _, _ in cancelling.reset(); return pages.map { _ in page("Flute") } })
+        #expect(await cancelling.names(for: [0], in: documents, order: band) == nil)
+        #expect(cancelling.state == .offered)
+    }
+
+    @Test("the bar says what was filled in, and what wasn't")
+    func summary() {
+        #expect(SuggestNamesBar.summary(filled: 1, unread: 0).hasPrefix("Filled in 1 name."))
+        #expect(SuggestNamesBar.summary(filled: 24, unread: 2).hasSuffix("2 couldn\u{2019}t be read and are still blank."))
+        #expect(SuggestNamesBar.summary(filled: 0, unread: 3).contains("couldn\u{2019}t read any"))
+    }
+}

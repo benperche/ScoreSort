@@ -53,6 +53,7 @@ struct BulkRenameMenuTests {
         #expect(await wait { slice.primarySave != nil })
         #expect(slice.primaryTitle == "Rename Files" && slice.clearTitle == "Clear Files")
         #expect(action("Undo Last Rename")?.isEnabled == false)     // nothing renamed yet
+        #expect(action("Suggest Names")?.isEnabled == true)
 
         slice.primarySave?()
         #expect(await wait { slice.clearTitle == "Start Over" })
