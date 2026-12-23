@@ -32,8 +32,8 @@ DOWNLOAD_PAGE = "https://github.com/benperche/ScoreSort/releases/latest"
 INFORMATIONAL_BELOW = 9  # builds 7 and 8 (1.5, 1.5.1) were sandboxed and can't install
 
 # The sections of RELEASE_NOTES_NEXT.md, in order. A reset draft has each one, empty.
-SECTIONS = ["✨ General Improvements", "🏷️ Rename Files", "🔗 Combine PDFs",
-            "✂️ Split PDF", "🔄 Rotate Pages", "🔖 Stamp", "🐞 Fixed"]
+SECTIONS = ["✨ General Improvements", "🔗 Combine PDFs", "✂️ Split PDF",
+            "🏷️ Rename Files", "🔄 Rotate Pages", "🔖 Stamp", "🐞 Fixed"]
 
 INFORMATIONAL_BLOCK = f"""            <!-- 1.5 and 1.5.1 (builds 7 and 8) were sandboxed and can't launch Sparkle's installer.
                  Below build 9 this item is informational: they're offered a link to the download
