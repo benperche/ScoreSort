@@ -127,8 +127,11 @@ extension ScoreSortCLI {
             entries.append(entry)
         }
         let ok = problems.isEmpty
-        var text = dryRun ? "Would stamp" : "Stamped"
-        text += " \(files.count) \(files.count == 1 ? "file" : "files") with “\(job.stamp.name)” (\(scope == .everyPage ? "every page" : "first page")) into \(folder.path)"
+        // Count what was saved, not what was asked for: an AI reads this line as the result.
+        let written = entries.filter { $0["written"] as? Bool == true }.count
+        var text = dryRun ? "Would stamp \(files.count)"
+            : ok ? "Stamped \(files.count)" : "Stamped \(written) of \(files.count)"
+        text += " \(files.count == 1 ? "file" : "files") with “\(job.stamp.name)” (\(scope == .everyPage ? "every page" : "first page")) into \(folder.path)"
         if !problems.isEmpty { text += "\n" + problems.map { "Problem: " + $0 }.joined(separator: "\n") }
         return CommandResult(text: text, json: ["ok": ok, "dryRun": dryRun, "stamp": job.stamp.name,
                                                 "files": entries, "problems": problems],

@@ -341,6 +341,7 @@ struct FailedStampReportingTests {
         let problems = try #require(result.json["problems"] as? [String])
         #expect(problems.count == 1)
         #expect(problems.first?.contains("couldn’t put the stamp on the pages") == true)
+        #expect(result.text.hasPrefix("Stamped 0 of 1 file "), "it must not claim the file was stamped")
         #expect(!FileManager.default.fileExists(atPath: outDir.appendingPathComponent("Locked.pdf").path))
     }
 }
